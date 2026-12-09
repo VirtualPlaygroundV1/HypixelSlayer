@@ -18,9 +18,21 @@ import java.util.List;
 /** Startseite des Mod-Menüs (/slayer). */
 public class SlayerHomeScreen extends Screen {
 	private final List<Ui.Hotspot> hotspots = new ArrayList<>();
+	/** Bildschirm, zu dem "Schließen" zurückkehrt (z. B. Mod Menu), oder null = zurück ins Spiel. */
+	private final Screen parent;
 
 	public SlayerHomeScreen() {
+		this(null);
+	}
+
+	public SlayerHomeScreen(Screen parent) {
 		super(Component.literal("Hypixel Slayer"));
+		this.parent = parent;
+	}
+
+	@Override
+	public void onClose() {
+		minecraft.gui.setScreen(parent);
 	}
 
 	@Override
@@ -86,63 +98,69 @@ public class SlayerHomeScreen extends Screen {
 		int half = (aw - gap) / 2;
 		tile(g, x0, y, half, tileH, Items.COMPARATOR, Lang.t("Einstellungen", "Settings"),
 				Lang.t("Alle " + SlayerConfig.OPTIONS.size() + " Einstellungen auf einen Blick", "All " + SlayerConfig.OPTIONS.size() + " settings at a glance"),
-				"/slayer settings", true, null, mx, my, () -> minecraft.gui.setScreen(new SlayerSettingsScreen(this)));
+				true, null, mx, my, () -> minecraft.gui.setScreen(new SlayerSettingsScreen(this)));
 		tile(g, x0 + half + gap, y, aw - half - gap, tileH, Items.PAINTING, Lang.t("Overlays verschieben", "Move Overlays"),
 				Lang.t("Position und Größe der Anzeigen ändern", "Change position and size of the overlays"),
-				"/slayer gui", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerHudEditorScreen(this)));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerHudEditorScreen(this)));
 
 		y += tileH + gap;
 		int third2 = (aw - gap * 2) / 3;
 		tile(g, x0, y, third2, tileH, Items.GOLD_INGOT, "Profit-Tracker",
 				Lang.t("Drops, Kosten, Profit/h", "Drops, costs, profit/h"),
-				"/slayer profit", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerSettingsScreen(this, "Profit-Tracker")));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerSettingsScreen(this, "Profit-Tracker")));
 		tile(g, x0 + (third2 + gap) * 2, y, aw - (third2 + gap) * 2, tileH, Items.DIAMOND_SWORD, "Carries",
 				Lang.t("Kunden und Einnahmen", "Customers and earnings"),
-				"/slayer carry", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerCarryScreen(this)));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerCarryScreen(this)));
 		tile(g, x0 + third2 + gap, y, third2, tileH, Items.WRITABLE_BOOK, Lang.t("Profit-Historie", "Profit History"),
 				Lang.t("Letzte 10 Sessions", "Last 10 sessions"),
-				"/slayer history", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerHistoryScreen(this)));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerHistoryScreen(this)));
 
 		y += tileH + gap;
 		int third = (aw - gap * 2) / 3;
 		tile(g, x0, y, third, tileH, Items.CLOCK, Lang.t("Kill-Zeiten", "Kill Times"),
 				Lang.t("Bestzeit, Ø, Median", "Best, average, median"),
-				"/slayer kills", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerKillStatsScreen(this)));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerKillStatsScreen(this)));
 		tile(g, x0 + third + gap, y, third, tileH, Items.COBWEB, Lang.t("Cocoon-Bilanz", "Cocoon Balance"),
 				Lang.t("Gesparte Coins und Zeit", "Saved coins and time"),
-				"/slayer cocoons", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerCocoonScreen(this)));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerCocoonScreen(this)));
 		tile(g, x0 + (third + gap) * 2, y, aw - (third + gap) * 2, tileH, Items.RABBIT_FOOT, Lang.t("Glücks-Meter", "Luck Meter"),
 				Lang.t("Erwartete gegen echte Drops", "Expected vs. actual drops"),
-				"/slayer luck", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerLuckScreen(this)));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerLuckScreen(this)));
 
 		// Reihe 4: Boss-Hilfe (daneben ist Platz für zwei weitere Kacheln)
 		y += tileH + gap;
 		tile(g, x0, y, third, tileH, Items.ENDER_EYE, Lang.t("Boss-Hilfe", "Boss Helper"),
 				Lang.t("Phasen, Hitbox, Warnungen", "Phases, hitbox, warnings"),
-				"/slayer boss", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerSettingsScreen(this, "Boss-Hilfen")));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerSettingsScreen(this, "Boss-Hilfen")));
+		// Geplant, noch ohne Funktion (nicht klickbar)
+		tile(g, x0 + third + gap, y, third, tileH, Items.DIAMOND_CHESTPLATE, Lang.t("Slayer-Gear-Helfer", "Slayer Gear Helper"),
+				Lang.t("Kommt bald", "Coming soon"), false, null, mx, my, null);
+		tile(g, x0 + (third + gap) * 2, y, aw - (third + gap) * 2, tileH, Items.KNOWLEDGE_BOOK, Lang.t("Slayer-Guides", "Slayer Guides"),
+				Lang.t("Kommt bald", "Coming soon"), false, null, mx, my, null);
 
 		// Reihe 5: Level-Prognose, Bank-Wächter, Verkaufen
 		y += tileH + gap;
 		tile(g, x0, y, third, tileH, Items.EXPERIENCE_BOTTLE, Lang.t("Level-Prognose", "Level Forecast"),
 				Lang.t("Bosse bis zum Level-Up", "Bosses to level up"),
-				"/slayer level", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerLevelScreen(this)));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerLevelScreen(this)));
 		tile(g, x0 + third + gap, y, third, tileH, Items.CHEST, Lang.t("Bank-Wächter", "Bank Guard"),
 				Lang.t("Auto-Slayer und Limits", "Auto-slayer and limits"),
-				"/slayer bank", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerBankScreen(this)));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerBankScreen(this)));
 		tile(g, x0 + (third + gap) * 2, y, aw - (third + gap) * 2, tileH, Items.EMERALD, Lang.t("Verkaufen", "Selling"),
 				Lang.t("Bester Verkaufsweg", "Best way to sell"),
-				"/slayer sell", false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerSellScreen(this)));
+				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerSellScreen(this)));
 
 		// Fußzeile
 		String footer = "Hypixel Slayer " + HypixelSlayerClient.version() + " · Fabric";
 		Ui.draw(g, font, footer, Ui.SMALL, px + (pw - Ui.width(font, footer, Ui.SMALL)) / 2, py + ph - 14, Ui.TEXT_DIM);
 	}
 
-	private void tile(GuiGraphicsExtractor g, int x, int y, int w, int h, Item icon, String title, String desc, String command,
+	private void tile(GuiGraphicsExtractor g, int x, int y, int w, int h, Item icon, String title, String desc,
 					  boolean highlighted, String badge, int mx, int my, Runnable action) {
 		boolean hover = action != null && Ui.inside(mx, my, x, y, w, h);
 		int fill = highlighted ? (hover ? Ui.TILE_ACTIVE_HOVER : Ui.TILE_ACTIVE) : (hover ? Ui.TILE_HOVER : Ui.TILE);
-		int border = highlighted ? Ui.TILE_ACTIVE_BORDER : (hover ? Ui.TILE_BORDER_HOVER : Ui.TILE_BORDER);
+		// Rot umrandet = noch nicht aktiv ("Kommt bald")
+		int border = action == null ? 0xFFB33A44 : highlighted ? Ui.TILE_ACTIVE_BORDER : (hover ? Ui.TILE_BORDER_HOVER : Ui.TILE_BORDER);
 		Ui.box(g, x, y, w, h, 5, fill, border);
 
 		int is = 28;
@@ -152,9 +170,30 @@ public class SlayerHomeScreen extends Screen {
 
 		int tx = ix + is + 10;
 		int maxW = x + w - tx - (highlighted ? 24 : 8) - (badge != null ? 34 : 0);
-		Ui.drawClipped(g, font, title, Ui.SEMIBOLD, tx, y + 9, highlighted ? Ui.TEXT : Ui.TEXT, maxW);
-		Ui.drawClipped(g, font, desc, Ui.SMALL, tx, y + 21, Ui.TEXT_MUTED, x + w - tx - 8);
-		Ui.drawClipped(g, font, command, Ui.SMALL, tx, y + 32, Ui.TEXT_DIM, x + w - tx - 8);
+		// Beschreibung auf bis zu zwei Zeilen umbrechen; Titel + Text senkrecht in der Kachel zentrieren
+		int descW = x + w - tx - (highlighted ? 24 : 8);
+		String line1 = desc, line2 = null;
+		if (Ui.width(font, desc, Ui.SMALL) > descW) {
+			String[] words = desc.split(" ");
+			StringBuilder first = new StringBuilder();
+			int i = 0;
+			for (; i < words.length; i++) {
+				String next = first.length() == 0 ? words[i] : first + " " + words[i];
+				if (first.length() > 0 && Ui.width(font, next, Ui.SMALL) > descW) break;
+				first.setLength(0);
+				first.append(next);
+			}
+			line1 = first.toString();
+			if (i < words.length) line2 = String.join(" ", java.util.Arrays.copyOfRange(words, i, words.length));
+		}
+		int blockH = line2 == null ? 22 : 33;
+		int ty = y + (h - blockH) / 2;
+		// Kacheln ohne Funktion ("Kommt bald") etwas blasser
+		int titleColor = action != null ? Ui.TEXT : Ui.TEXT_MUTED;
+		int descColor = action != null ? Ui.TEXT_MUTED : Ui.TEXT_DIM;
+		Ui.drawClipped(g, font, title, Ui.SEMIBOLD, tx, ty, titleColor, maxW);
+		Ui.drawClipped(g, font, line1, Ui.SMALL, tx, ty + 12, descColor, descW);
+		if (line2 != null) Ui.drawClipped(g, font, line2, Ui.SMALL, tx, ty + 23, descColor, descW);
 
 		if (highlighted) {
 			g.text(font, Component.literal("→"), x + w - 18, y + (h - 8) / 2, hover ? Ui.TEXT : 0xFFB8C4D4, false);

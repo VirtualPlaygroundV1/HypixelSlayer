@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 /**
- * Overlay-Editor (/slayer gui): Anzeigen mit der Maus verschieben, mit dem Mausrad vergrößern,
+ * Overlay-Editor: Anzeigen mit der Maus verschieben, mit dem Mausrad vergrößern,
  * mit Rechtsklick auf die Standardposition zurücksetzen.
  */
 public class SlayerHudEditorScreen extends Screen {
@@ -71,7 +71,7 @@ public class SlayerHudEditorScreen extends Screen {
 			int cy = height / 2 - 10;
 			if (!anyEnabled) {
 				Ui.drawCentered(g, font, Lang.t("Alle Anzeigen sind ausgeschaltet.", "All overlays are turned off."), Ui.SEMIBOLD, width / 2, cy - 14, Ui.TEXT, true);
-				Ui.drawCentered(g, font, Lang.t("Schalte sie unter /slayer settings → HUD ein.", "Turn them on in /slayer settings → HUD."),
+				Ui.drawCentered(g, font, Lang.t("Schalte sie unter Einstellungen → HUD ein.", "Turn them on in Settings → HUD."),
 						Ui.REGULAR, width / 2, cy, Ui.TEXT_MUTED, true);
 			} else {
 				Ui.drawCentered(g, font, Lang.t("Overlays verschieben", "Move Overlays"), Ui.SEMIBOLD, width / 2, cy - 14, Ui.TEXT, true);

@@ -186,15 +186,19 @@ public final class SlayerOptions {
 			.en("Highlight Eggs", "Bright orange frame around the eggs the boss lays, visible through walls, and an alert when new ones appear.");
 
 	// Boss-Hilfen – Riftstalker Bloodfiend
-	public static final Option VAMP_TWINCLAWS = new Option("vamp_twinclaws", BH, "Riftstalker Bloodfiend", "Twinclaws",
-			"Meldung, wann du Holy Ice benutzen musst.", true)
-			.en("Twinclaws", "Alert when you have to use Holy Ice.");
-	public static final Option VAMP_STAKE = new Option("vamp_stake", BH, "Riftstalker Bloodfiend", "Steak Stake",
-			"Meldung \"STAKE!\", sobald der Boss tief genug ist, dass du ihn mit dem Pflock erledigen kannst.", true)
-			.en("Steak Stake", "\"STAKE!\" alert as soon as the boss is low enough to finish it with the stake.");
-	public static final Option VAMP_ICHOR = new Option("vamp_ichor", BH, "Riftstalker Bloodfiend", "Ichor und Mania",
-			"Meldung, wenn Ichor oder Mania aktiv werden.", true)
-			.en("Ichor and Mania", "Alert when Ichor or Mania become active.");
+	// Beta: im Spiel noch nicht getestet (Stand Dez. 2026), Rückmeldungen von Spielern erwünscht
+	private static final String VAMP_GROUP = "Riftstalker Bloodfiend (Beta)";
+	private static final String BETA_DE = " Beta: noch nicht im Spiel getestet, Hinweise können fehlen oder falsch sein.";
+	private static final String BETA_EN = " Beta: not tested in game yet, alerts may be missing or wrong.";
+	public static final Option VAMP_TWINCLAWS = new Option("vamp_twinclaws", BH, VAMP_GROUP, "Twinclaws",
+			"Meldung, wann du Holy Ice benutzen musst." + BETA_DE, true)
+			.en("Twinclaws", "Alert when you have to use Holy Ice." + BETA_EN);
+	public static final Option VAMP_STAKE = new Option("vamp_stake", BH, VAMP_GROUP, "Steak Stake",
+			"Meldung \"STAKE!\", sobald der Boss tief genug ist, dass du ihn mit dem Pflock erledigen kannst." + BETA_DE, true)
+			.en("Steak Stake", "\"STAKE!\" alert as soon as the boss is low enough to finish it with the stake." + BETA_EN);
+	public static final Option VAMP_ICHOR = new Option("vamp_ichor", BH, VAMP_GROUP, "Ichor und Mania",
+			"Meldung, wenn Ichor oder Mania aktiv werden." + BETA_DE, true)
+			.en("Ichor and Mania", "Alert when Ichor or Mania become active." + BETA_EN);
 
 	// Verkaufs-Assistent
 	public static final Option SELL_TOOLTIP = new Option("sell_tooltip", "Profit-Tracker", "Verkaufs-Assistent", "Verkaufswege im Tooltip",
@@ -209,9 +213,9 @@ public final class SlayerOptions {
 	// Seltene Drops (wie Skyblocker "Rare Drop Effects")
 	public static final Option RARE_DROP_EFFECTS = new Option("rare_drop_effects", "Profit-Tracker", "Seltene Drops", "Effekte bei seltenen Drops",
 			"Bei seltenen Drops (Scythe Blade, Shredded Sinew, Severed Hand, Warden Heart, Overflux Capacitor, Judgement Core, "
-					+ "Archfiend Dice …) fliegt das Item in den Bildschirm. Vorschau mit /slayer test drop.", true)
+					+ "Archfiend Dice …) fliegt das Item in den Bildschirm.", true)
 			.en("Rare Drop Effects", "On rare drops (Scythe Blade, Shredded Sinew, Severed Hand, Warden Heart, Overflux Capacitor, "
-					+ "Judgement Core, Archfiend Dice …) the item flies onto your screen. Preview with /slayer test drop.");
+					+ "Judgement Core, Archfiend Dice …) the item flies onto your screen.");
 	public static final Option RARE_DROP_ANIMATION = new Option(RARE_DROP_EFFECTS, "rare_drop_animation", "Item-Animation",
 			"Das Item fliegt wie beim Totem der Unsterblichkeit in die Bildschirmmitte, mit Partikeln um dich herum.", true)
 			.en("Item Animation", "The item flies into the middle of the screen like a Totem of Undying, with particles around you.");
@@ -243,8 +247,8 @@ public final class SlayerOptions {
 
 	// HUD – Slayer-HUD
 	public static final Option HUD = new Option("hud_enabled", "HUD", "Slayer-HUD", "Slayer-HUD anzeigen",
-			"Zeigt deine aktuelle Slayer-Quest dauerhaft auf dem Bildschirm an. Vorschau mit /slayer test hud.", true)
-			.en("Show Slayer HUD", "Permanently shows your current slayer quest on screen. Preview with /slayer test hud.");
+			"Zeigt deine aktuelle Slayer-Quest dauerhaft auf dem Bildschirm an.", true)
+			.en("Show Slayer HUD", "Permanently shows your current slayer quest on screen.");
 	public static final Option HUD_TITLE = new Option(HUD, "hud_title", "Slayer-Typ und Tier",
 			"Überschrift, z. B. \"Revenant Horror IV\".", true)
 			.en("Slayer Type and Tier", "Heading, e.g. \"Revenant Horror IV\".");
@@ -293,8 +297,8 @@ public final class SlayerOptions {
 
 	// Kill-Zeiten
 	public static final Option KILL_STATS = new Option("kill_stats", "Statistik", "Kill-Zeiten", "Kill-Zeiten speichern",
-			"Speichert jede Kill-Zeit pro Slayer und Tier: Bestzeit, Durchschnitt, Median und die letzten 50 Kills (/slayer kills).", true)
-			.en("Save Kill Times", "Saves every kill time per slayer and tier: personal best, average, median and the last 50 kills (/slayer kills).");
+			"Speichert jede Kill-Zeit pro Slayer und Tier: Bestzeit, Durchschnitt, Median und die letzten 50 Kills.", true)
+			.en("Save Kill Times", "Saves every kill time per slayer and tier: personal best, average, median and the last 50 kills.");
 	public static final Option KILL_CHAT_COMPARE = new Option(KILL_STATS, "kill_chat_compare", "Vergleich in der Kill-Nachricht",
 			"Hängt an die Chat-Nachricht \"Boss besiegt\" deine Bestzeit und deinen Durchschnitt (letzte 50) an.", true)
 			.en("Compare in Kill Message", "Adds your personal best and your average (last 50) to the \"Boss killed\" chat message.");
@@ -306,9 +310,9 @@ public final class SlayerOptions {
 			.en("On Screen", "Shows \"New personal best!\" in the middle of the screen.");
 	public static final Option LUCK_ENABLED =new Option("luck_enabled", "Statistik", "Glücks-Meter", "Glücks-Meter",
 			"Zählt Bosse und seltene Drops und vergleicht sie mit den erwarteten Drops (Chancen aus dem RNG-Meter-Menü, "
-					+ "einmal pro Slayer öffnen). Ansehen mit /slayer luck.", true)
+					+ "einmal pro Slayer öffnen). Ansehen auf der Startseite unter „Glücks-Meter“.", true)
 			.en("Luck Meter", "Counts bosses and rare drops and compares them with the expected drops (chances from the RNG meter "
-					+ "menu, open it once per slayer). View with /slayer luck.");
+					+ "menu, open it once per slayer). View it on the home screen under \"Luck Meter\".");
 	public static final Option KILL_PB_SOUND =new Option("kill_pb_sound", "Statistik", "Neue Bestzeit", "Sound",
 			"Spielt einen Ton bei einer neuen Bestzeit.", true, null, null, KILL_STATS)
 			.en("Sound", "Plays a sound on a new personal best.");

@@ -16,6 +16,8 @@ screen and a phase display.
 - **Inferno Demonlord:** attunement and the matching dagger, demons and pillars
 - **Tarantula Broodfather:** eggs, highlighted through walls
 - **Revenant Horror:** Thermonuclear and TNT
+- **Riftstalker Bloodfiend (Beta):** Twinclaws, Steak Stake, Ichor and Mania. Not tested in game yet, so feedback is
+  very welcome.
 - Works for your party members' and carry customers' bosses too.
 
 ### Kill times and personal bests
@@ -55,6 +57,15 @@ For players who sell carries: customers, orders, prices per tier, payments and r
 - [Fabric Loader](https://fabricmc.net/) 0.20.1 or newer
 - [Fabric API](https://modrinth.com/mod/fabric-api)
 - Java 25
+- Optional: [Mod Menu](https://modrinth.com/mod/modmenu)
+
+## Opening the menu
+
+Pick whichever way you like:
+- type `/slayer` in chat
+- press a key of your choice: set it under *Options → Controls → Key Binds → Hypixel Slayer → Open menu*
+  (no key is set by default, so it never clashes with other mods)
+- with Mod Menu: *Mods → Hypixel Slayer → Configure*
 
 ## Online services
 

@@ -4,7 +4,12 @@ plugins {
 }
 
 repositories {
-	// Nur für Abhängigkeiten zu anderen Mods nötig.
+	// Mod Menu (optional, nur für den "Konfigurieren"-Knopf)
+	maven {
+		name = "Terraformers"
+		url = "https://maven.terraformersmc.com/releases/"
+		content { includeGroup "com.terraformersmc" }
+	}
 }
 
 loom {
@@ -23,6 +28,8 @@ dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Mod Menu nur zum Kompilieren: die Mod läuft auch ohne
+	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
 processResources {
