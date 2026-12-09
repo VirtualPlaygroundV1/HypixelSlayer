@@ -100,7 +100,7 @@ public class SlayerCocoonScreen extends SlayerPageScreen {
 		statBox(g, x + 8, sy, fw, "Cocoons", Format.separators(s.cocoons), Lang.t("ausgelöst", "triggered"), VIOLET);
 		statBox(g, x + 8 + (fw + gap), sy, fw, Lang.t("Cocoon-Rate", "Cocoon rate"),
 				String.format(Format.locale(), "%.1f %%", s.rate() * 100),
-				s.cocoons > 0 ? Lang.t("jeder ", "every ") + Format.separators(Math.round(s.bosses / (double) s.cocoons)) + ". Boss"
+				s.cocoons > 0 ? everyNth(Math.round(s.bosses / (double) s.cocoons))
 						: "–", Ui.TEXT);
 		long perQuest = s.cocoons - s.unpricedCocoons > 0 ? s.savedCoins / (s.cocoons - s.unpricedCocoons) : 0;
 		statBox(g, x + 8 + (fw + gap) * 2, sy, fw, Lang.t("Gespart: Coins", "Saved: coins"), Format.fixedShort(s.savedCoins),
@@ -137,5 +137,13 @@ public class SlayerCocoonScreen extends SlayerPageScreen {
 				confirmUntil = System.currentTimeMillis() + 4000;
 			}
 		});
+	}
+
+	/** "jeder 5. Boss" bzw. "every 5th boss" (englische Ordnungszahl: 1st, 2nd, 3rd, 4th, 11th–13th). */
+	private static String everyNth(long n) {
+		if (n <= 1) return Lang.t("jeder Boss", "every boss");
+		String suffix = (n % 100 >= 11 && n % 100 <= 13) ? "th"
+				: switch ((int) (n % 10)) { case 1 -> "st"; case 2 -> "nd"; case 3 -> "rd"; default -> "th"; };
+		return Lang.t("jeder " + Format.separators(n) + ". Boss", "every " + Format.separators(n) + suffix + " boss");
 	}
 }

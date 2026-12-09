@@ -105,7 +105,7 @@ public class SlayerHomeScreen extends Screen {
 
 		y += tileH + gap;
 		int third2 = (aw - gap * 2) / 3;
-		tile(g, x0, y, third2, tileH, Items.GOLD_INGOT, "Profit-Tracker",
+		tile(g, x0, y, third2, tileH, Items.GOLD_INGOT, Lang.t("Profit-Tracker", "Profit Tracker"),
 				Lang.t("Drops, Kosten, Profit/h", "Drops, costs, profit/h"),
 				false, null, mx, my, () -> minecraft.gui.setScreen(new SlayerSettingsScreen(this, "Profit-Tracker")));
 		tile(g, x0 + (third2 + gap) * 2, y, aw - (third2 + gap) * 2, tileH, Items.DIAMOND_SWORD, "Carries",

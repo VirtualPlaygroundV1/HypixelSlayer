@@ -4,6 +4,8 @@
 coin, and keeps a full history of your grinding. Everything is set up in an in-game GUI, so you never need a command.
 The mod is available in English and German.
 
+![Home screen of Hypixel Slayer](docs/screenshots/home.png)
+
 ## Highlights
 
 ### Boss helpers for every slayer
@@ -24,22 +26,34 @@ screen and a phase display.
 Every boss kill is timed, from spawn to death. For each slayer and tier you get your personal best, average, median and
 your last 50 kills. A new record gets a message on screen and in chat.
 
+![Kill times with personal best, average and the last 50 kills](docs/screenshots/kill-times.png)
+
 ### Profit history, not just a live tracker
 The profit tracker counts drops, coins and spawn costs per slayer and tier and shows profit per hour. Every session is
 also **saved to a history**, so you can look back at earlier grinding sessions and compare them.
 
+![Profit history with the last sessions per slayer](docs/screenshots/profit-history.png)
+
 ### Cocoon balance
 Tracks how many bosses you cocoon with the Primordial Belt, and how much money and time that saves you, since a
 cocooned boss needs no spawn cost and no mob phase.
+
+![Cocoon balance: saved coins and time](docs/screenshots/cocoon-balance.png)
 
 ### Luck meter
 Compares the rare drops you actually got with the number you should have got from your drop chances and Magic Find.
 It shows whether you are lucky or unlucky and how long your dry streak is. Drops guaranteed by the RNG meter are kept
 separate.
 
+![Luck meter: expected vs. actual drops](docs/screenshots/luck-meter.png)
+
 ### Carry tracker
 For players who sell carries: customers, orders, prices per tier, payments and reminders for unpaid orders. Kills are
 **counted automatically**, including for bosses that give no LOOT SHARE message.
+
+| Overview | Customer |
+|---|---|
+| ![Carry tracker overview](docs/screenshots/carries-overview.png) | ![Carry tracker customer page](docs/screenshots/carries-customer.png) |
 
 ### More tools
 - **RNG meter planner:** progress, bosses left and cost until your selected drop
@@ -48,8 +62,17 @@ For players who sell carries: customers, orders, prices per tier, payments and r
   after taxes, shown in the tooltip and on its own page
 - **Bank guard:** watches how much Auto-Slayer takes from your bank per session, day and week, and warns you at a limit
   you set
+- **Price drop warning:** a chat message when the price of a slayer drop in your inventory falls sharply
 - **Rare drop effects:** an animation with the item and its value for rare slayer drops
 - **CSV export:** all of your statistics as spreadsheets
+
+| Level forecast | Selling |
+|---|---|
+| ![Level forecast](docs/screenshots/level-forecast.png) | ![Sell assistant](docs/screenshots/selling.png) |
+
+| Bank guard | Price drop warning |
+|---|---|
+| ![Bank guard](docs/screenshots/bank-guard.png) | ![Price drop warning in chat](docs/screenshots/price-drop-warning.png) |
 
 ## Requirements
 

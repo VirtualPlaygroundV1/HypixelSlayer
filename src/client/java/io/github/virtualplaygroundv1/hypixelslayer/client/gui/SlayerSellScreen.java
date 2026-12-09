@@ -58,7 +58,7 @@ public class SlayerSellScreen extends SlayerPageScreen {
 			n++;
 			if (h.best() != null) sum += h.best().net();
 		}
-		return n == 0 ? Lang.t("keine Drops", "no drops") : Format.fixedShort(sum) + " · " + n + " Items";
+		return n == 0 ? Lang.t("keine Drops", "no drops") : Format.fixedShort(sum) + " · " + n + (n == 1 ? " Item" : " Items");
 	}
 
 	@Override

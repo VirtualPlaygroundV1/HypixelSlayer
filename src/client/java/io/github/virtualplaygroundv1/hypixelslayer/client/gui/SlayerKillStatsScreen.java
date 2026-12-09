@@ -70,7 +70,8 @@ public class SlayerKillStatsScreen extends Screen {
 		addHotspot(g, px + 6, py + 5, 16, 16, mx, my, this::onClose);
 		String title = Lang.t("Kill-Zeiten", "Kill Times");
 		Ui.draw(g, font, title, Ui.SEMIBOLD, px + 28, py + 9, Ui.CYAN);
-		String hint = Lang.t("Bestzeit, Durchschnitt und die letzten ", "Personal best, average and the last ") + KillStats.RECENT + " Kills";
+		String hint = Lang.t("Bestzeit, Durchschnitt und die letzten " + KillStats.RECENT + " Kills",
+				"Personal best, average and the last " + KillStats.RECENT + " kills");
 		int bx = SlayerPageScreen.drawTopButton(g, font, hotspots, Lang.t("Einstellungen", "Settings"), px + pw - 28, py, mx, my,
 				() -> minecraft.gui.setScreen(new SlayerSettingsScreen(this, "Statistik")));
 		bx = SlayerPageScreen.drawTopButton(g, font, hotspots, Lang.t("Als CSV exportieren", "Export as CSV"), bx - 5, py, mx, my,
