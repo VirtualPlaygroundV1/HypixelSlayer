@@ -76,6 +76,12 @@ For players who sell carries: customers, orders, prices per tier, payments and r
 |---|---|
 | ![Bank guard](docs/screenshots/bank-guard.png) | ![Price drop warning in chat](docs/screenshots/price-drop-warning.png) |
 
+## Download
+
+- **[Modrinth](https://modrinth.com/mod/hypixel-slayer)** (recommended): the Modrinth app installs updates for you.
+- **[GitHub Releases](https://github.com/VirtualPlaygroundV1/HypixelSlayer/releases)**: the same jar file to download
+  yourself. Put it in your `mods` folder together with Fabric API.
+
 ## Requirements
 
 - Minecraft 26.2
