@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "hypixelslayer",
+	"version": "${version}",
+	"name": "Hypixel Slayer",
+	"description": "All-in-one Slayer companion for Hypixel SkyBlock: boss helpers for every slayer (including Sven T5), kill times with personal bests, profit tracker with session history, cocoon balance, luck meter and carry tracker. Fully configurable in-game, in English and German.",
+	"authors": [
+		"Akemis"
+	],
+	"contact": {
+		"homepage": "https://github.com/VirtualPlaygroundV1/HypixelSlayer",
+		"sources": "https://github.com/VirtualPlaygroundV1/HypixelSlayer",
+		"issues": "https://github.com/VirtualPlaygroundV1/HypixelSlayer/issues"
+	},
+	"license": "LGPL-2.1-only",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"io.github.virtualplaygroundv1.hypixelslayer.HypixelSlayer"
+		],
+		"client": [
+			"io.github.virtualplaygroundv1.hypixelslayer.client.HypixelSlayerClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

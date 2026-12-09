@@ -1,0 +1,71 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+repositories {
+	// Nur für Abhängigkeiten zu anderen Mods nötig.
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"hypixelslayer" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+dependencies {
+	// Ab 26.1 ist Minecraft nicht mehr obfuskiert: keine Mappings-Zeile, "implementation" statt "modImplementation".
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+// Lizenz (LGPL-2.1) mit in die Mod-Jar und die Quellcode-Jar packen
+tasks.named("jar") {
+	from("LICENSE") { rename { "LICENSE_hypixelslayer" } }
+}
+tasks.named("sourcesJar") {
+	from("LICENSE") { rename { "LICENSE_hypixelslayer" } }
+}
+
+// Kopiert die fertige Mod nach jedem Build in den mods-Ordner der Modrinth-Instanz.
+// Fester Dateiname, damit alte Versionen überschrieben werden statt sich anzusammeln.
+def modrinthModsDir = providers.gradleProperty("modrinth_mods_dir")
+def modJarName = "${project.name}.jar"
+
+tasks.register("copyToModrinth", Copy) {
+	group = "fabric"
+	description = "Kopiert die Mod-Jar in den mods-Ordner der Modrinth-Instanz."
+	onlyIf { modrinthModsDir.isPresent() }
+	from(tasks.named("jar"))
+	into(modrinthModsDir.orElse("build/unused"))
+	rename { modJarName }
+}
+
+tasks.named("build") {
+	finalizedBy("copyToModrinth")
+}

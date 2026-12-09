@@ -1,0 +1,99 @@
+# Hypixel Slayer
+
+**An all-in-one companion for Slayer on Hypixel SkyBlock.** It helps you during the boss fight, tracks every kill and every
+coin, and keeps a full history of your grinding. Everything is set up in an in-game GUI, so you never need a command.
+The mod is available in English and German.
+
+## Highlights
+
+### Boss helpers for every slayer
+The mod watches the fight and tells you what to do next: a highlighted target, a clear alert in the middle of the
+screen and a phase display.
+- **Sven Packmaster T5:** shows which of the four Alpha Chiefs the boss is possessing, warns you when you kill the
+  wrong one and tells you when the boss is vulnerable. In T1–T4 it highlights the pups and shows how much they protect
+  the boss.
+- **Voidgloom Seraph:** beacons, skulls, hit phases and lasers
+- **Inferno Demonlord:** attunement and the matching dagger, demons and pillars
+- **Tarantula Broodfather:** eggs, highlighted through walls
+- **Revenant Horror:** Thermonuclear and TNT
+- Works for your party members' and carry customers' bosses too.
+
+### Kill times and personal bests
+Every boss kill is timed, from spawn to death. For each slayer and tier you get your personal best, average, median and
+your last 50 kills. A new record gets a message on screen and in chat.
+
+### Profit history, not just a live tracker
+The profit tracker counts drops, coins and spawn costs per slayer and tier and shows profit per hour. Every session is
+also **saved to a history**, so you can look back at earlier grinding sessions and compare them.
+
+### Cocoon balance
+Tracks how many bosses you cocoon with the Primordial Belt, and how much money and time that saves you, since a
+cocooned boss needs no spawn cost and no mob phase.
+
+### Luck meter
+Compares the rare drops you actually got with the number you should have got from your drop chances and Magic Find.
+It shows whether you are lucky or unlucky and how long your dry streak is. Drops guaranteed by the RNG meter are kept
+separate.
+
+### Carry tracker
+For players who sell carries: customers, orders, prices per tier, payments and reminders for unpaid orders. Kills are
+**counted automatically**, including for bosses that give no LOOT SHARE message.
+
+### More tools
+- **RNG meter planner:** progress, bosses left and cost until your selected drop
+- **Level forecast:** XP, bosses, time and coins until your next slayer level
+- **Sell assistant:** the best place to sell each slayer item (Bazaar instant sell, sell offer, auction house or NPC),
+  after taxes, shown in the tooltip and on its own page
+- **Bank guard:** watches how much Auto-Slayer takes from your bank per session, day and week, and warns you at a limit
+  you set
+- **Rare drop effects:** an animation with the item and its value for rare slayer drops
+- **CSV export:** all of your statistics as spreadsheets
+
+## Requirements
+
+- Minecraft 26.2
+- [Fabric Loader](https://fabricmc.net/) 0.20.1 or newer
+- [Fabric API](https://modrinth.com/mod/fabric-api)
+- Java 25
+
+## Online services
+
+To show prices and item data, the mod downloads public data from these services:
+
+- Hypixel API: bazaar and item list
+- EliteSkyblock: lowest BIN prices
+- GitHub: SkyHanni-REPO and NotEnoughUpdates-REPO
+
+No account data, player names or other personal data is sent.
+
+## Building
+
+```
+./gradlew build
+```
+
+The finished jar is written to `build/libs/`. To have each build copied straight into a mods folder,
+add `modrinth_mods_dir=<path to your mods folder>` to your own `~/.gradle/gradle.properties`.
+
+## License
+
+Hypixel Slayer is licensed under the **GNU Lesser General Public License v2.1** (see [LICENSE](LICENSE)).
+
+## Credits and third-party code
+
+- **[SkyHanni](https://github.com/SkyHanniStudios/SkyHanni)** (LGPL-2.1): the profit tracker, price lookups, item
+  detection, purse tracking, slayer quest and area detection, number formatting and stopwatch were translated from
+  SkyHanni's Kotlin code to Java and modified. Each of these files notes where it came from.
+- **[Skyblocker](https://github.com/SkyblockerMod/Skyblocker)** (LGPL-3.0): the idea for the rare drop effects and the
+  list of rare drop items. The code was written from scratch.
+- **[SkyHanni-REPO](https://github.com/SkyHanniStudios/SkyHanni-REPO)** (MIT): the list of slayer items, downloaded at
+  runtime.
+- **[NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO)** (MIT): bazaar name mapping,
+  downloaded at runtime, and the slayer XP tables.
+- **[Inter](https://github.com/rsms/inter)** font (SIL Open Font License 1.1, see
+  `src/client/resources/assets/hypixelslayer/font/inter-license.txt`).
+
+## Disclaimer
+
+This mod is not affiliated with or endorsed by Hypixel Inc. or Mojang Studios. Use it at your own risk and follow the
+[Hypixel rules](https://hypixel.net/rules) on allowed modifications.
