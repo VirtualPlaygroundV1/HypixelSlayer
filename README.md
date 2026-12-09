@@ -1,3 +1,5 @@
+<img src="docs/icon.png" alt="Hypixel Slayer icon" width="96" align="right">
+
 # Hypixel Slayer
 
 **An all-in-one companion for Slayer on Hypixel SkyBlock.** It helps you during the boss fight, tracks every kill and every
