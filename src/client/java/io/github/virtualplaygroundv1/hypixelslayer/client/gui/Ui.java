@@ -11,6 +11,9 @@ import net.minecraft.resources.Identifier;
 /**
  * Gemeinsames Design (Farben, Schriften, Zeichenhilfen) für alle Menüs der Mod.
  * Dunkles, flaches Design mit abgerundeten Ecken und Cyan/Blau als Akzentfarben.
+ *
+ * Design: The look of the menus, HUD and alerts is modeled on SBO (SkyblockOverhaul),
+ * https://github.com/SkyblockOverhaul/SBO, (c) the SBO contributors, Apache-2.0. The code here is our own implementation.
  */
 public final class Ui {
 	private Ui() {}

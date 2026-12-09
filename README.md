@@ -84,6 +84,9 @@ Hypixel Slayer is licensed under the **GNU Lesser General Public License v2.1** 
 - **[SkyHanni](https://github.com/SkyHanniStudios/SkyHanni)** (LGPL-2.1): the profit tracker, price lookups, item
   detection, purse tracking, slayer quest and area detection, number formatting and stopwatch were translated from
   SkyHanni's Kotlin code to Java and modified. Each of these files notes where it came from.
+- **[SBO – SkyblockOverhaul](https://github.com/SkyblockOverhaul/SBO)** (Apache-2.0): the design of the whole GUI
+  (menus, settings, HUD and alerts) is modeled on SBO, and the way used items are subtracted from profit follows
+  SBO's Diana tracker. The code is our own implementation.
 - **[Skyblocker](https://github.com/SkyblockerMod/Skyblocker)** (LGPL-3.0): the idea for the rare drop effects and the
   list of rare drop items. The code was written from scratch.
 - **[SkyHanni-REPO](https://github.com/SkyHanniStudios/SkyHanni-REPO)** (MIT): the list of slayer items, downloaded at

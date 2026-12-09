@@ -9,6 +9,9 @@ import java.util.Map;
  * Erkennt verbrauchte Items, deren Wert vom Profit abgezogen wird (Vorgehen wie im Diana-Tracker von SBO):
  * Mit dem Item in der Hand geklickt (benutzen oder angreifen) → Anzahl im Inventar merken.
  * Ist sie innerhalb von 1,5 s gesunken, ohne dass ein Menü offen war oder etwas gedroppt wurde, gilt die Differenz als verbraucht.
+ *
+ * Approach based on the Diana tracker of SBO (SkyblockOverhaul), https://github.com/SkyblockOverhaul/SBO,
+ * (c) the SBO contributors, Apache-2.0. The code here is our own implementation.
  */
 public final class UsedItemTracker {
 	private UsedItemTracker() {}
