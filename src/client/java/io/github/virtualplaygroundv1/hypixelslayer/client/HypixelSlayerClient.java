@@ -185,7 +185,7 @@ public class HypixelSlayerClient implements ClientModInitializer {
 		// Taste zum Öffnen des Menüs: ab Werk nicht belegt, frei wählbar unter Optionen → Steuerung (Kategorie "Hypixel Slayer")
 		KeyMapping.Category keyCategory = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("hypixelslayer", "main"));
 		KeyMapping openMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hypixelslayer.open_menu",
-				InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), keyCategory));
+				InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), keyCategory));
 
 		// Geräusche stummgeschalteter Bosse und Mini-Bosse (Sounds → Boss-Geräusche)
 		ClientTickEvents.END_CLIENT_TICK.register(client -> io.github.virtualplaygroundv1.hypixelslayer.client.slayer.MobSoundMuter.tick());

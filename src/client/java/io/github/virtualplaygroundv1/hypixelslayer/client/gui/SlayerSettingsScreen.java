@@ -15,7 +15,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -501,32 +501,30 @@ public class SlayerSettingsScreen extends Screen {
 	}
 
 	private boolean hasShiftDown() {
-		long window = minecraft.getWindow().handle();
-		return GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
-				|| GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+		return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		if (editing != null) {
 			switch (event.key()) {
-				case GLFW.GLFW_KEY_BACKSPACE -> {
+				case InputConstants.KEY_BACKSPACE -> {
 					if (!editText.isEmpty()) editText = editText.substring(0, editText.length() - 1);
 				}
-				case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> finishEditing();
-				case GLFW.GLFW_KEY_ESCAPE -> editing = null;
+				case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> finishEditing();
+				case InputConstants.KEY_ESCAPE -> editing = null;
 				default -> {}
 			}
 			return true;
 		}
 		if (searchFocused) {
 			switch (event.key()) {
-				case GLFW.GLFW_KEY_BACKSPACE -> {
+				case InputConstants.KEY_BACKSPACE -> {
 					if (!search.isEmpty()) search = search.substring(0, search.length() - 1);
 					scroll = 0;
 					return true;
 				}
-				case GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_KEY_ENTER -> {
+				case InputConstants.KEY_ESCAPE, InputConstants.KEY_RETURN -> {
 					searchFocused = false;
 					return true;
 				}

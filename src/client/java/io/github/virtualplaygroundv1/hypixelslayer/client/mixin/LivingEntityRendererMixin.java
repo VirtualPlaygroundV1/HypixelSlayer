@@ -35,12 +35,12 @@ public abstract class LivingEntityRendererMixin {
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	@Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
 			at = @At(value = "INVOKE", shift = At.Shift.AFTER, ordinal = 0,
-					target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/texture/TextureAtlasSprite;ILnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)V"))
+					target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/texture/UvMapping;I)V"))
 	private void hypixelslayer$fill(LivingEntityRenderState state, PoseStack poseStack, SubmitNodeCollector collector,
 									CameraRenderState camera, CallbackInfo ci) {
 		int color = ((MarkedState) state).hypixelslayer$fillColor();
 		if (color == 0) return;
 		int tint = (0x90 << 24) | (color & 0xFFFFFF);
-		collector.submitModel((Model) model, state, poseStack, hypixelslayer$FILL, 0xF000F0, OverlayTexture.NO_OVERLAY, tint, null, 0, null);
+		collector.submitModel((Model) model, state, poseStack, hypixelslayer$FILL, 0xF000F0, OverlayTexture.NO_OVERLAY, tint, null, 0);
 	}
 }

@@ -159,7 +159,7 @@ public final class RareDropEffects {
 			stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal(pendingName));
 		}
 		SlayerQuestApi.debug("Drop-Animation: " + pendingName + (pendingTicks >= 40 ? " (Ersatz-Symbol)" : ""));
-		mc.gameRenderer.displayItemActivation(stack);
+		mc.player.displayItemActivation(stack);
 		mc.particleEngine.createTrackingEmitter(mc.player, ParticleTypes.SCRAPE, 30);
 		pendingId = null;
 		pendingName = null;

@@ -32,7 +32,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.Blaze;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
@@ -502,7 +502,7 @@ public final class BossHelper {
 			case REVENANT -> e instanceof Zombie;
 			case TARANTULA -> e instanceof Spider;
 			case SVEN -> e instanceof Wolf;
-			case VOIDGLOOM -> e instanceof EnderMan;
+			case VOIDGLOOM -> e instanceof Enderman;
 			case INFERNO -> e instanceof Blaze;
 			case VAMPIRE -> e instanceof Player;
 		};

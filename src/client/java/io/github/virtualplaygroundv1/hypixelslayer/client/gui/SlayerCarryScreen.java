@@ -21,7 +21,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -839,8 +839,7 @@ public class SlayerCarryScreen extends Screen {
 	}
 
 	private boolean shift() {
-		long window = minecraft.getWindow().handle();
-		return GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+		return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
 	}
 
 	// ------------------------------------------------------------------ Eingaben
@@ -868,11 +867,11 @@ public class SlayerCarryScreen extends Screen {
 	public boolean keyPressed(KeyEvent event) {
 		if (focused != null) {
 			switch (event.key()) {
-				case GLFW.GLFW_KEY_BACKSPACE -> {
+				case InputConstants.KEY_BACKSPACE -> {
 					if (!buffer.isEmpty()) buffer = buffer.substring(0, buffer.length() - 1);
 				}
-				case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_TAB -> commitFocused();
-				case GLFW.GLFW_KEY_ESCAPE -> focused = null;
+				case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_TAB -> commitFocused();
+				case InputConstants.KEY_ESCAPE -> focused = null;
 				default -> {}
 			}
 			return true; // andere Tasten (z. B. E) sollen das Menü nicht schließen
