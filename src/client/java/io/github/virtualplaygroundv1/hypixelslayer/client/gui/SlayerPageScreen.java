@@ -181,7 +181,7 @@ public abstract class SlayerPageScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.isLeft()) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
 			for (Ui.Hotspot h : List.copyOf(hotspots)) {
 				if (h.contains(event.x(), event.y())) {
 					h.action().run();
