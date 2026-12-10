@@ -110,7 +110,7 @@ public class SlayerLevelScreen extends SlayerPageScreen {
 					st.xpToNext >= 0 ? Lang.t("bis LVL ", "until LVL ") + (st.level + 1) : Lang.t("ganzes Level (Rest unbekannt)", "full level (rest unknown)"), Ui.TEXT);
 			statBox(g, x + 8 + (fw + gap), sy, fw, Lang.t("Bosse bis Level-Up", "Bosses to level up"),
 					p.bosses() >= 0 ? Format.separators(p.bosses()) : "–",
-					p.xpPerBoss() > 0 ? Format.separators(p.xpPerBoss()) + Lang.t(" XP/Boss", " XP/boss") + (p.measured() ? "" : Lang.t(" (Grund)", " (base)")) : "", Ui.CYAN);
+					p.xpPerBoss() > 0 ? Format.separators(p.xpPerBoss()) + Lang.t(" XP/Boss", " XP/boss") + (p.measured() ? "" : io.github.virtualplaygroundv1.hypixelslayer.client.slayer.MayorInfo.slayerXpBuff() ? Lang.t(" (Grund + Aatrox)", " (base + Aatrox)") : Lang.t(" (Grund)", " (base)")) : "", Ui.CYAN);
 			long cost = SlayerLevels.spawnCost(s, tier);
 			statBox(g, x + 8 + (fw + gap) * 2, sy, fw, Lang.t("Spawn-Kosten", "Spawn costs"), p.cost() >= 0 ? Format.fixedShort(p.cost()) : "–",
 					cost > 0 ? Format.fixedShort(cost) + Lang.t(" pro Boss", " per boss") : Lang.t("Tier einmal starten", "start tier once"), GOLD);

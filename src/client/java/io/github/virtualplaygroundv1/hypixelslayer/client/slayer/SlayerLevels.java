@@ -296,7 +296,10 @@ public final class SlayerLevels {
 			return m;
 		}
 		int tier = KillStats.tier(category);
-		return tier >= 1 && tier <= s.maxTier() ? s.bossXp()[tier - 1] : -1;
+		if (tier < 1 || tier > s.maxTier()) return -1;
+		// Grund-XP: mit Aatrox (Slayer XP Buff) +25 %; gemessene Werte enthalten den Bonus schon
+		long base = s.bossXp()[tier - 1];
+		return MayorInfo.slayerXpBuff() ? Math.round(base * 1.25) : base;
 	}
 
 	/** Spawn-Kosten eines Tiers: gemessen (Profit-Tracker), sonst aus dem Maddox-Menü, sonst unbekannt (-1). */

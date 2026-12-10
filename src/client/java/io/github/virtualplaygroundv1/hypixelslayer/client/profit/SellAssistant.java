@@ -34,8 +34,11 @@ public final class SellAssistant {
 
 	/** Bazaar-Steuer beim Verkaufen (ohne Community-Upgrades). */
 	public static final double BAZAAR_TAX = 0.0125;
-	private static final long HISTORY_KEEP = 24 * 3_600_000L;
-	private static final long WARN_WINDOW = 6 * 3_600_000L;
+	private static final long HISTORY_KEEP = 25 * 3_600_000L;
+	/** Zeitraum der Preiswarnung (Einstellung "Zeitraum", 1 bis 24 Stunden). */
+	private static long warnWindow() {
+		return SlayerOptions.priceWarningHours() * 3_600_000L;
+	}
 	private static final double WARN_DROP = 0.15;
 
 	public enum Place {
@@ -136,7 +139,10 @@ public final class SellAssistant {
 
 	/** Verkaufswege unter dem Tooltip eines Slayer-Drops. */
 	public static void appendTooltip(ItemStack stack, List<Component> lines) {
-		if (!SlayerConfig.get(SlayerOptions.SELL_TOOLTIP)) return;
+		// Im RNG-Meter-Menü bei Maddox gilt eine eigene Einstellung
+		boolean rngMenu = Minecraft.getInstance().gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> s
+				&& io.github.virtualplaygroundv1.hypixelslayer.client.slayer.RngMeter.menuType(s) != null;
+		if (!SlayerConfig.get(rngMenu ? SlayerOptions.SELL_TOOLTIP_RNG : SlayerOptions.SELL_TOOLTIP)) return;
 		String id = SkyblockItems.internalName(stack);
 		if (id == null || SlayerProfitTracker.slayerTypeOf(id) == null) return;
 		int amount = Math.max(1, stack.getCount());
@@ -189,9 +195,9 @@ public final class SellAssistant {
 
 			if (!SlayerConfig.get(SlayerOptions.SELL_PRICE_WARNING)) continue;
 			double max = 0;
-			for (double[] p : d) if (now - p[0] <= WARN_WINDOW) max = Math.max(max, p[1]);
+			for (double[] p : d) if (now - p[0] <= warnWindow()) max = Math.max(max, p[1]);
 			Long last = warnedAt.get(h.id());
-			if (max > 0 && price < max * (1 - WARN_DROP) && (last == null || now - last > WARN_WINDOW)) {
+			if (max > 0 && price < max * (1 - WARN_DROP) && (last == null || now - last > warnWindow())) {
 				warnedAt.put(h.id(), now);
 				double pct = (1 - price / max) * 100;
 				SlayerTracker.chat(Component.literal(Lang.t("Preisabfall: ", "Price drop: ")).withStyle(ChatFormatting.RED, ChatFormatting.BOLD)

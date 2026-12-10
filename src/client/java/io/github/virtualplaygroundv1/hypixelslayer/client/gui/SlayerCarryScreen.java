@@ -101,10 +101,10 @@ public class SlayerCarryScreen extends Screen {
 		boolean backHover = Ui.inside(mx, my, px + 6, py + 5, 16, 16);
 		Ui.draw(g, font, "<", Ui.SEMIBOLD, px + 11, py + 9, backHover ? Ui.TEXT : Ui.TEXT_MUTED);
 		hot(g, px + 6, py + 5, 16, 16, mx, my, this::onClose);
-		String title = "Carries";
+		String title = Lang.t("Carrys", "Carries");
 		Ui.draw(g, font, title, Ui.SEMIBOLD, px + 28, py + 9, Ui.CYAN);
 		int bx = SlayerPageScreen.drawTopButton(g, font, hotspots, Lang.t("Einstellungen", "Settings"), px + pw - 28, py, mx, my,
-				() -> minecraft.gui.setScreen(new SlayerSettingsScreen(this, "Carries")));
+				() -> minecraft.gui.setScreen(new SlayerSettingsScreen(this, "Carrys")));
 		bx = SlayerPageScreen.drawTopButton(g, font, hotspots, Lang.t("Als CSV exportieren", "Export as CSV"), bx - 5, py, mx, my,
 				io.github.virtualplaygroundv1.hypixelslayer.client.export.CsvExport::exportAll);
 		int hintX = px + 28 + Ui.width(font, title, Ui.SEMIBOLD) + 10;
@@ -180,7 +180,7 @@ public class SlayerCarryScreen extends Screen {
 			sy += 24;
 		}
 		if (list.isEmpty()) {
-			Ui.draw(g, font, Lang.t("Keine laufenden Carries", "No running carries"), Ui.SMALL, px + 10, sy + 2, Ui.TEXT_DIM);
+			Ui.draw(g, font, Lang.t("Keine laufenden Carrys", "No running carries"), Ui.SMALL, px + 10, sy + 2, Ui.TEXT_DIM);
 		}
 		int by = py + ph - 56;
 		g.fill(px + 8, by - 4, px + SIDEBAR - 8, by - 3, Ui.PANEL_BORDER);
@@ -231,7 +231,7 @@ public class SlayerCarryScreen extends Screen {
 		long week = CarryManager.earnedSince(LocalDate.now().minusDays(6).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
 		long weekMillis = CarryManager.carryMillisSince(LocalDate.now().minusDays(6));
 		int gap = 6, fw = (w - gap * 3) / 4;
-		SlayerPageScreen.drawStatBox(g, font, x, y, fw, Lang.t("Laufende Carries", "Running carries"), String.valueOf(CarryManager.customers().size()),
+		SlayerPageScreen.drawStatBox(g, font, x, y, fw, Lang.t("Laufende Carrys", "Running carries"), String.valueOf(CarryManager.customers().size()),
 				bossesLeft + Lang.t(" Bosse offen", " bosses left"), Ui.TEXT);
 		SlayerPageScreen.drawStatBox(g, font, x + fw + gap, y, fw, Lang.t("Noch offen", "Still open"), Format.fixedShort(open), "Coins", open > 0 ? GOLD : GREEN);
 		SlayerPageScreen.drawStatBox(g, font, x + (fw + gap) * 2, y, fw, Lang.t("Heute verdient", "Earned today"),
@@ -241,12 +241,12 @@ public class SlayerCarryScreen extends Screen {
 		y += SlayerPageScreen.STAT_H + 10;
 
 		if (CarryManager.customers().isEmpty()) {
-			Ui.draw(g, font, Lang.t("Noch keine laufenden Carries.", "No running carries yet."), Ui.REGULAR, x, y, Ui.TEXT_MUTED);
+			Ui.draw(g, font, Lang.t("Noch keine laufenden Carrys.", "No running carries yet."), Ui.REGULAR, x, y, Ui.TEXT_MUTED);
 			y += 16;
 			button(g, Lang.t("+ Ersten Kunden anlegen", "+ Create first customer"), x, y, 0, true, false, mx, my, () -> go(Page.NEW, null));
 			y += 24;
 		} else {
-			Ui.draw(g, font, Lang.t("Laufende Carries", "Running carries"), Ui.SEMIBOLD, x, y, Ui.CYAN);
+			Ui.draw(g, font, Lang.t("Laufende Carrys", "Running carries"), Ui.SEMIBOLD, x, y, Ui.CYAN);
 			y += 13;
 			for (Customer c : CarryManager.customers()) {
 				boolean hover = hovered(mx, my, x, y, w, 24);

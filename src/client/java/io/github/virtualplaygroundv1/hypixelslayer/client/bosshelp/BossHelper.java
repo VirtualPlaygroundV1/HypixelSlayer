@@ -12,6 +12,7 @@ import io.github.virtualplaygroundv1.hypixelslayer.client.profit.Format;
 import io.github.virtualplaygroundv1.hypixelslayer.client.profit.PurseApi;
 import io.github.virtualplaygroundv1.hypixelslayer.client.slayer.Sidebar;
 import io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SlayerTracker;
+import io.github.virtualplaygroundv1.hypixelslayer.client.slayer.TimeAnalysis;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -99,8 +100,22 @@ public final class BossHelper {
 		boolean laser;
 		long laserSince;
 		long lastRiding;
+		boolean wasRiding;
+		/** Wie oft der Boss in der aktuellen Laser-Phase aufgestiegen ist (1 = Ansprung oder langer Ritt, 2+ = langer Ritt). */
+		int ridesInPhase;
+		/** Hitshield stand schon da (für "JETZT DPS!"/"JETZT MELEE!"); kam es während des Lasers, wird danach gemeldet. */
+		boolean shieldShown, shieldDuringLaser;
+		long rideStart;
+		/** Wie lange der Boss zuletzt am Stück geritten ist (ms). */
+		long lastRideMs;
+		// Tarantula T5: sichtbare Spinnen, die zum Boss gehören (unten/oben, "Grumm"/"Dinnerbone")
+		final Set<Integer> companions = new HashSet<>();
+		boolean eggAlerted;
 		// Revenant
 		boolean boom;
+		boolean enraged;
+		/** Revenant: Timer-Schild "Mad 02:19" – kurz vor dem Enrage. */
+		boolean mad;
 		// Sven
 		boolean protectedPhase;
 		/** Bloodfrenzy-Stapel (Zahl vor dem Timer, z. B. "Protected (25%) 7 03:47"), -1 = unbekannt. */
@@ -111,6 +126,7 @@ public final class BossHelper {
 		int possessedId = -1;
 		String possessedName;
 		long possessedSeen;
+		long lastPossDebug;
 		int lastPossessedId = -1;
 		boolean killSincePoss;
 		int vulnerable = -1;
@@ -121,6 +137,11 @@ public final class BossHelper {
 		int eggs;
 		// Inferno
 		String attunement;
+		/** Attunement laut Schild gerade jetzt ("ASHEN ♨5 04:13") und Treffer bis zum nächsten Wechsel (♨-Zahl). */
+		String liveAttunement;
+		int attHits = -1;
+		/** Dämon Quazii/Typhoeus (eigenes Schild mit eigenem Attunement, der Boss selbst ist in der Phase weg). */
+		boolean demon;
 		// Phasen, die pro Boss nur einmal gemeldet werden
 		final Set<String> once = new HashSet<>();
 		long lastDump;
@@ -142,11 +163,18 @@ public final class BossHelper {
 	private static final Set<BlockPos> eggBlocks = new HashSet<>();
 	/** Feuersäulen: Entity-ID → Text ("7s 8 hits"). */
 	private static final Map<Integer, String> pillars = new HashMap<>();
-	/** Dämonen: Schild-ID → Text. */
-	private static final Map<Integer, String> demons = new HashMap<>();
+	/** Geworfene Beacons: Rüstungsständer-ID → Schild-ID des Voidgloom, der am nächsten war (= Werfer). */
+	private static final Map<Integer, Integer> beaconThrower = new HashMap<>();
+	/** Beacons des eigenen Bosses im Flug: letzte Position und wann zuletzt gesehen (dort landet der Beacon-Block). */
+	private static final Map<Integer, Vec3> ownBeaconPos = new HashMap<>();
+	private static final Map<Integer, Long> ownBeaconSeen = new HashMap<>();
+	/** Gehaltener Dagger (für das Debug-Log seiner Beschreibung, einmal pro Item). */
+	private static String loggedDagger = "";
 	private static int pups = 0;
 	/** Sven T5: Wolf, in dem der eigene Boss gerade steckt (-1 = keiner). */
 	private static int possessedTarget = -1;
+	/** Alle lebenden Chiefs deines eigenen Sven T5 (für "Andere Chiefs ausblenden"), jeden Tick neu. */
+	private static final Set<Integer> ownT5Chiefs = new HashSet<>();
 
 	/** Gemeldete Ereignisse mit Zeitpunkt (damit dieselbe Meldung nicht dauernd kommt). */
 	private static final Map<String, Long> recentAlerts = new HashMap<>();
@@ -158,10 +186,16 @@ public final class BossHelper {
 	private static final Pattern TIMER = Pattern.compile("(?:^|\\s)(\\d{1,2}):(\\d{2})$");
 	/** Hypixel hängt an jeden Slayer-Boss "Steve's SLAYER BOSS" bzw. "Alex' SLAYER BOSS". */
 	private static final Pattern OWNER_TAG = Pattern.compile("(\\w{1,16})'s? SLAYER BOSS");
-	private static final Pattern ATTUNE_LINE = Pattern.compile("^(ASHEN|SPIRIT|AURIC|CRYSTAL) ♨\\d+");
+	/** Attunement-Schild unter Boss bzw. Dämon: "ASHEN ♨8 04:19" (♨-Zahl = Treffer bis zum nächsten Wechsel). */
+	private static final Pattern ATTUNE_LINE = Pattern.compile("^(ASHEN|SPIRIT|AURIC|CRYSTAL) ♨(\\d+)");
 	private static final Pattern STRIKE = Pattern.compile("Strike using the (ASHEN|SPIRIT|AURIC|CRYSTAL) attunement");
-	/** So lange (ms) darf der Boss kurz absteigen, ohne dass die Laser-Phase als beendet gilt. */
-	private static final long LASER_GRACE_MS = 1500;
+	/**
+	 * Laser-Phase (gemessen 2026-12-10, Voidgloom IV): der Boss steigt erst kurz auf (0,2–1,3 s), steigt ab und steigt
+	 * 0,5–2,5 s später für ~6,5 s wieder auf. Kürzeres Reiten als LASER_HOP_MS gilt als dieser Ansprung; danach wird
+	 * bis zu LASER_GAP_MS auf das lange Reiten gewartet. Nach dem langen Reiten ist die Phase sofort vorbei.
+	 */
+	private static final long LASER_HOP_MS = 3000;
+	private static final long LASER_GAP_MS = 3500;
 	/**
 	 * Sven-Timer-Schild (0.28): "03:59", "13 03:49", "Protected (25%) 7 03:47", T5: "Vulnerable (5s) Protected (80%) 5 03:52".
 	 * Gruppen: 1 = verwundbar (s), 2 = Resistenz %, 3 = Bloodfrenzy-Stapel. Vor der Stapel-Zahl steht ein Icon aus dem
@@ -171,6 +205,8 @@ public final class BossHelper {
 			"(?:^|\\| )(?:Vulnerable \\((\\d+)s\\) ?)?(?:Protected \\((\\d+)%\\) ?)?(?:[\\p{Co}\\p{So}]? ?(\\d{1,3}) )?\\d{1,2}:\\d{2}(?= \\||$)");
 	/** Sven-Welpen bzw. T5-Alpha-Chiefs (0.28): "[Lv184]  ☠ Warrior Wolf 625k/625k❤". */
 	private static final Pattern SVEN_CHIEF = Pattern.compile("(Warrior|Ranger|Howling|Explosive) Wolf");
+	/** Revenant-Timer-Schild vor dem Enrage: "Mad 02:19" (eigene Zeile im Stapel). */
+	private static final Pattern MAD = Pattern.compile("(?:^|\\| )Mad \\d{1,2}:\\d{2}(?= \\||$)");
 	private static final Pattern PILLAR =Pattern.compile("(\\d+)s (\\d+) hits?");
 	private static final String[] ATTUNEMENTS = {"ASHEN", "SPIRIT", "AURIC", "CRYSTAL"};
 	private static final int FRESH_TIMER = 170;
@@ -180,7 +216,6 @@ public final class BossHelper {
 
 	// Farben (ARGB)
 	private static final int C_HITBOX = 0xFFFFFFFF;
-	private static final int C_HIGHLIGHT = 0xFF22D3EE;
 	private static final int C_EXTRA = 0xFFFFB547;
 	private static final int C_GOOD = 0xFF4ADE80;
 	private static final int C_BAD = 0xFFFF4D5E;
@@ -238,9 +273,9 @@ public final class BossHelper {
 		flyingBeacons.clear();
 		eggEntities.clear();
 		pillars.clear();
-		demons.clear();
 		pups = 0;
 		possessedTarget = -1;
+		ownT5Chiefs.clear();
 		boolean anyEman = false, anyTara = false;
 		for (Boss b : bosses.values()) {
 			if (!b.relevant) continue;
@@ -267,8 +302,20 @@ public final class BossHelper {
 				dump(mc, b, center);
 			}
 		}
-		if (!anyEman) beacons.clear();
+		if (!anyEman) {
+			beacons.clear();
+			beaconThrower.clear();
+			ownBeaconPos.clear();
+			ownBeaconSeen.clear();
+		}
+		ownBeaconSeen.entrySet().removeIf(e -> {
+			boolean old = now - e.getValue() > 15_000;
+			if (old) ownBeaconPos.remove(e.getKey());
+			return old;
+		});
+		if (beaconThrower.size() > 200) beaconThrower.clear();
 		if (!anyTara) eggBlocks.clear();
+		if (SlayerConfig.get(SlayerOptions.DEBUG)) logDagger(mc);
 		recentAlerts.values().removeIf(t -> now - t > 60_000);
 	}
 
@@ -282,25 +329,38 @@ public final class BossHelper {
 		eggEntities.clear();
 		eggBlocks.clear();
 		pillars.clear();
-		demons.clear();
+		beaconThrower.clear();
+		ownBeaconPos.clear();
+		ownBeaconSeen.clear();
 	}
 
 	/** Schild, Stapel, Leben, Timer, Besitzer und das Mob-Entity eines Bosses aktualisieren. */
 	private static void update(Minecraft mc, Entity plate, Boss b, long now) {
 		b.plateName = text(plate);
 		if (b.plateName.contains("Atoned Horror") || b.plateName.contains("Conjoined Brood") || b.plateName.contains("Packmaster Soul")) b.t5 = true;
+		String upName = b.plateName.toUpperCase(Locale.ROOT);
+		b.demon = upName.contains("QUAZII") || upName.contains("TYPHOEUS");
 
 		// Stapel: alle Schilder direkt über/unter dem Namensschild. Timer und Besitzer-Schild jeweils vom nächstgelegenen.
 		AABB box = new AABB(plate.getX() - 0.8, plate.getY() - 4, plate.getZ() - 0.8, plate.getX() + 0.8, plate.getY() + 1.5, plate.getZ() + 0.8);
 		StringBuilder sb = new StringBuilder(b.plateName);
 		b.timer = -1;
-		double timerDist = Double.MAX_VALUE, tagDist = Double.MAX_VALUE;
+		double timerDist = Double.MAX_VALUE, tagDist = Double.MAX_VALUE, attDist = Double.MAX_VALUE;
 		String tagOwner = null;
+		b.liveAttunement = null;
+		b.attHits = -1;
 		for (Entity e : mc.level.getEntities(plate, box)) {
 			String t = text(e).trim();
 			if (t.isEmpty()) continue;
 			sb.append(" | ").append(t);
 			double d = horizontalDistSqr(e, plate);
+			// Inferno: Attunement-Schild ("SPIRIT ♨6 04:09") – jedes Mal neu, es wechselt alle paar Treffer
+			Matcher am = ATTUNE_LINE.matcher(t);
+			if (am.find() && d < attDist) {
+				attDist = d;
+				b.liveAttunement = am.group(1);
+				b.attHits = Integer.parseInt(am.group(2));
+			}
 			Matcher m = TIMER.matcher(t);
 			if (m.find() && d < timerDist) {
 				timerDist = d;
@@ -334,11 +394,19 @@ public final class BossHelper {
 		if (!b.ownerChecked) checkOwner(mc, plate, b, now);
 		b.relevant = relevant(mc, b);
 
-		// Mob unter dem Schild (neu suchen, wenn weg oder zu weit vom Schild entfernt)
+		// Mob unter dem Schild (neu suchen, wenn weg oder zu weit vom Schild entfernt).
+		// Voidgloom: beim Laser reitet er einen Rüstungsständer und steht dabei weiter vom Schild weg – dann nicht
+		// neu suchen (sonst wurde ein Laser-Guardian zum "Boss" und die Laser-Phase brach ab).
 		Entity mob = b.mobId >= 0 ? mc.level.getEntity(b.mobId) : null;
-		if (mob == null || mob.isRemoved() || horizontalDistSqr(mob, plate) > 4) {
-			mob = findMob(mc, plate, b.type);
-			b.mobId = mob != null ? mob.getId() : -1;
+		boolean alive = mob != null && !mob.isRemoved();
+		double keepDist = b.type == Type.VOIDGLOOM ? 8 * 8 : 4;
+		boolean keep = alive && (b.type == Type.VOIDGLOOM ? mob.distanceToSqr(plate) : horizontalDistSqr(mob, plate)) <= keepDist;
+		if (!keep) {
+			Entity found = findMob(mc, plate, b.type, b.demon);
+			if (found != null && (mob == null || found.getId() != mob.getId())) {
+				if (mob != null) debug(b.type.display + ": Mob gewechselt " + mob.getClass().getSimpleName() + " → " + found.getClass().getSimpleName());
+			}
+			b.mobId = found != null ? found.getId() : -1;
 		}
 	}
 
@@ -402,7 +470,7 @@ public final class BossHelper {
 	}
 
 	/** Das Mob-Entity direkt unter dem Namensschild (bevorzugt die passende Mob-Art). */
-	private static Entity findMob(Minecraft mc, Entity plate, Type type) {
+	private static Entity findMob(Minecraft mc, Entity plate, Type type, boolean demon) {
 		AABB box = new AABB(plate.getX() - 1.5, plate.getY() - 4.5, plate.getZ() - 1.5, plate.getX() + 1.5, plate.getY() + 0.5, plate.getZ() + 1.5);
 		Entity best = null;
 		double bestScore = Double.MAX_VALUE;
@@ -412,8 +480,9 @@ public final class BossHelper {
 		for (Entity e : mc.level.getEntities(plate, box)) {
 			if (!(e instanceof LivingEntity) || e instanceof ArmorStand || e == mc.player) continue;
 			if (e instanceof Player p && p.getUUID().version() == 4) continue; // echte Spieler, keine NPC-Bosse
+			// Nur die passende Mob-Art (früher reichte notfalls jede – so wurde beim Voidgloom ein Guardian zum Boss)
+			if (!matchesType(e, type, demon)) continue;
 			double score = horizontalDistSqr(e, plate);
-			if (!matchesType(e, type)) score += 100;
 			if (e instanceof Wolf w) {
 				boolean purple = w.getCollarColor() == net.minecraft.world.item.DyeColor.PURPLE;
 				if (wantBoss && !purple || wantChief && purple) score += 50;
@@ -426,7 +495,9 @@ public final class BossHelper {
 		return best;
 	}
 
-	private static boolean matchesType(Entity e, Type type) {
+	private static boolean matchesType(Entity e, Type type, boolean demon) {
+		// Inferno-Dämonen sind Wither-Skelette (gemessen: "WitherSkeleton Kopf=player_head Hand=diamond_axe")
+		if (demon) return !(e instanceof Blaze);
 		return switch (type) {
 			case REVENANT -> e instanceof Zombie;
 			case TARANTULA -> e instanceof Spider;
@@ -440,44 +511,87 @@ public final class BossHelper {
 	// ------------------------------------------------------------------ Voidgloom Seraph
 
 	private static void voidgloom(Minecraft mc, Boss b, Entity mob, Entity center, long now) {
-		// Laser-Phase: der Boss sitzt auf einem Rüstungsständer und ist unverwundbar. Hypixel lässt ihn am Anfang
-		// kurz absteigen (gemessen: 0,5–1,8 s Reiten, kurze Pause, dann ~6 s), daher erst nach einer Pause beenden.
+		// Laser-Phase: der Boss sitzt auf einem Rüstungsständer und ist unverwundbar (Ablauf siehe LASER_HOP_MS).
 		boolean riding = mob != null && mob.isPassenger();
-		if (riding) b.lastRiding = now;
-		boolean laser = riding || (b.laser && now - b.lastRiding < LASER_GRACE_MS);
+		if (riding && !b.wasRiding) {
+			b.rideStart = now;
+			b.ridesInPhase = b.laser ? b.ridesInPhase + 1 : 1;
+			debug("Laser: Boss steigt auf" + (b.laser ? " (" + (now - b.lastRiding) / 1000.0 + " s nach dem Absteigen)" : ""));
+		} else if (!riding && b.wasRiding) {
+			b.lastRiding = now;
+			b.lastRideMs = now - b.rideStart;
+			debug("Laser: Boss steigt ab nach " + b.lastRideMs / 1000.0 + " s Reiten");
+			// Lange Ritte merken: bei Server-Lag dauern sie länger (gemessen 6,2–6,6 s normal, bis 9,5 s bei Lag)
+			if (b.lastRideMs >= LASER_HOP_MS && b.lastRideMs < 15_000) {
+				// Ohne Ansprung reitet er am Stück (gemessen 8,3 s) – das enthält die sonst übliche Ansprung-Pause
+				long ride = b.ridesInPhase >= 2 ? b.lastRideMs : Math.max(LASER_HOP_MS, b.lastRideMs - LASER_HOP_GAP_MS);
+				recentLongRides.add(ride);
+				if (recentLongRides.size() > 5) recentLongRides.remove(0);
+			}
+		}
+		b.wasRiding = riding;
+		boolean laser = riding || (b.laser && b.lastRideMs < LASER_HOP_MS && now - b.lastRiding < LASER_GAP_MS);
 		if (laser && !b.laser) {
 			b.laserSince = now;
 			debug("Laser-Phase beginnt (Fahrzeug: " + mob.getVehicle().getClass().getSimpleName() + ")");
-			if (on(SlayerOptions.EMAN_LASER)) alert("laser" + b.plateId, Lang.t("LASER-PHASE", "LASER PHASE"),
-					Lang.t("Boss unverwundbar – ausweichen", "Boss invulnerable – dodge"), 0xC77DFF, true);
+			// Schlüssel pro Phase: der Boss hat mehrere Laser-Phasen pro Kampf (früher kam nur die erste)
+			if (on(SlayerOptions.EMAN_LASER)) alert("laser" + b.plateId + "_" + now, Lang.t("LASER-PHASE", "LASER PHASE"),
+					Lang.t("Boss unverwundbar – ausweichen", "Boss invulnerable – dodge"), SlayerOptions.alertColor(SlayerOptions.EMAN_LASER_COLOR, 0xC77DFF), true);
 		} else if (!laser && b.laser) {
-			debug("Laser-Phase vorbei nach " + (now - b.laserSince) / 1000.0 + " s");
-			if (on(SlayerOptions.EMAN_LASER)) alert("laserend" + b.plateId, Lang.t("Laser vorbei!", "Laser over!"),
-					Lang.t("Jetzt wieder Schaden machen", "Deal damage again"), 0x4ADE80, false);
+			debug("Laser-Phase vorbei nach " + (now - b.laserSince) / 1000.0 + " s (erwarteter langer Ritt " + expectedLongRide() / 1000.0 + " s)");
+			if (on(SlayerOptions.EMAN_LASER) && b.curHp != 0) alert("laserend" + b.plateId + "_" + now, Lang.t("LASER VORBEI!", "LASER OVER!"),
+					Lang.t("Jetzt wieder Schaden machen", "Deal damage again"), SlayerOptions.alertColor(SlayerOptions.EMAN_LASER_COLOR, 0x4ADE80), false);
 		}
 		b.laser = laser;
 
 		if (b.hits > 0 && b.once.add("hitson")) debug("Hitshield beginnt: " + b.hits + " Treffer");
-		if (b.hits <= 0) b.once.remove("hitson");
+		if (b.hits <= 0 && b.once.remove("hitson")) debug("Hitshield gebrochen");
 
-		// Köpfe (Nukekubi): Rüstungsständer mit Spielerkopf ohne Namen
+		// Phasen-Hinweis: neues Schild → "Schild zerstören", Schild weg → "Nahkampf / DPS" (während des Lasers erst danach)
+		boolean shield = b.hits > 0;
+		if (on(SlayerOptions.EMAN_WEAPON) && b.curHp != 0) {
+			if (!shield && b.shieldShown) {
+				debug("Anzeige: Nahkampf / DPS");
+				alert("dps" + b.plateId + "_" + now, Lang.t("NAHKAMPF / DPS!", "MELEE / DPS!"), Lang.t("Schild ist weg", "Shield is down"), SlayerOptions.alertColor(SlayerOptions.EMAN_WEAPON_COLOR, 0x4ADE80), false);
+			} else if (shield && !b.laser && (!b.shieldShown || b.shieldDuringLaser)) {
+				debug("Anzeige: Schild zerstören (" + b.hits + " Hits)");
+				alert("melee" + b.plateId + "_" + now, Lang.t("SCHILD ZERSTÖREN!", "SHIELD BREAK!"), b.hits + " Hits", SlayerOptions.alertColor(SlayerOptions.EMAN_WEAPON_COLOR, 0xE879F9), false);
+			}
+		}
+		b.shieldDuringLaser = shield && b.laser;
+		b.shieldShown = shield;
+
+		// Köpfe (Nukekubi): Rüstungsständer mit Spielerkopf ohne Namen. Laut Hypixel erst ab 33 % Leben – vorher (und
+		// nach dem Tod) sind es die Köpfe fremder Bosse in der Nähe.
+		boolean headPhase = b.maxHp > 0 && b.curHp > 0 && b.curHp <= b.maxHp * 0.36;
 		AABB area = center.getBoundingBox().inflate(16, 8, 16);
 		int count = 0;
 		for (Entity e : mc.level.getEntities(center, area)) {
 			if (!(e instanceof ArmorStand stand)) continue;
 			ItemStack head = stand.getItemBySlot(EquipmentSlot.HEAD);
 			if (head.is(Items.BEACON) || stand.getMainHandItem().is(Items.BEACON)) {
+				// Werfer = der Voidgloom, der beim ersten Sehen am nächsten war. Beacons fremder Bosse ignorieren.
+				Integer thrower = beaconThrower.get(e.getId());
+				if (thrower == null) {
+					Boss nearest = nearestBoss(mc, e, Type.VOIDGLOOM);
+					thrower = nearest != null ? nearest.plateId : -1;
+					beaconThrower.put(e.getId(), thrower);
+					debug("Beacon geworfen von " + (nearest != null ? nearest.owner : "?") + (thrower == b.plateId ? " (eigener Boss)" : " – ignoriert"));
+				}
+				if (thrower != b.plateId) continue;
 				flyingBeacons.add(e.getId());
-				if (on(SlayerOptions.EMAN_BEACON)) alert("beaconthrow" + e.getId(), "BEACON!", Lang.t("Beacon fliegt – gleich zerstören", "Beacon incoming – break it"), 0xFF2E4D, true);
+				ownBeaconPos.put(e.getId(), e.position());
+				ownBeaconSeen.put(e.getId(), now);
+				if (on(SlayerOptions.EMAN_BEACON)) alert("beaconthrow" + e.getId(), "BEACON!", Lang.t("Beacon fliegt – gleich zerstören", "Beacon incoming – break it"), SlayerOptions.alertColor(SlayerOptions.EMAN_BEACON_COLOR, 0xFF2E4D), true);
 				continue;
 			}
-			if (head.is(Items.PLAYER_HEAD) && Sidebar.entityText(e).isEmpty()) {
+			if (headPhase && head.is(Items.PLAYER_HEAD) && Sidebar.entityText(e).isEmpty()) {
 				heads.add(e.getId());
 				count++;
 			}
 		}
 		if (count > b.heads && on(SlayerOptions.EMAN_HEADS)) {
-			alert("heads" + b.plateId + "_" + count, Lang.t("TOTENKÖPFE!", "SKULLS!"), count + Lang.t(" Köpfe wegschlagen", " heads to hit"), 0xC77DFF, true);
+			alert("heads" + b.plateId + "_" + count, Lang.t("KÖPFE!", "SKULLS!"), count + Lang.t(" Köpfe wegschlagen", " heads to hit"), SlayerOptions.alertColor(SlayerOptions.EMAN_HEADS_COLOR, 0xC77DFF), true);
 		}
 		b.heads = count;
 
@@ -496,20 +610,102 @@ public final class BossHelper {
 			}
 			beacons.keySet().retainAll(found);
 			for (BlockPos pos : found) {
+				// Nur Beacons, die dort landen, wo zuletzt ein Beacon deines Bosses flog (fremde Beacons ignorieren)
+				if (!beacons.containsKey(pos) && !nearOwnBeacon(pos)) continue;
 				if (beacons.putIfAbsent(pos, now) == null) {
 					debug("Beacon-Block bei " + pos.toShortString());
-					if (on(SlayerOptions.EMAN_BEACON)) alert("beacon" + pos.asLong(), "BEACON!", Lang.t("Sofort zerstören!", "Break it now!"), 0xFF2E4D, true);
+					if (on(SlayerOptions.EMAN_BEACON)) alert("beacon" + pos.asLong(), "BEACON!", Lang.t("Sofort zerstören!", "Break it now!"), SlayerOptions.alertColor(SlayerOptions.EMAN_BEACON_COLOR, 0xFF2E4D), true);
 				}
 			}
 		}
 	}
 
+	/**
+	 * Gemessen 2026-12-10: Ansprung + Pause ≈ 1,9 s, langer Ritt 6,2–6,6 s (zusammen 8,2–8,7 s). Bei Server-Lag dauert der
+	 * lange Ritt länger (7–9,5 s), deshalb zählt die Restzeit mit dem Median der letzten 5 langen Ritte dieser Sitzung.
+	 */
+	private static final long LASER_HOP_GAP_MS = 1900;
+	private static final long LASER_LONG_DEFAULT_MS = 6500;
+	private static final List<Long> recentLongRides = new ArrayList<>();
+
+	private static long expectedLongRide() {
+		if (recentLongRides.isEmpty()) return LASER_LONG_DEFAULT_MS;
+		List<Long> s = new ArrayList<>(recentLongRides);
+		s.sort(null);
+		return s.get(s.size() / 2);
+	}
+
+	/**
+	 * Geschätzte Restzeit der Laser-Phase in Sekunden, -1 = "gleich vorbei" (Schätzung abgelaufen, Boss reitet noch).
+	 * Im langen Ritt (zweites Aufsteigen oder schon länger als ein Ansprung) zählt sie ab dessen Beginn, sonst ab dem
+	 * ersten Aufsteigen inklusive der üblichen Ansprung-Pause.
+	 */
+	private static double laserLeft(Boss b, long now) {
+		long longRide = expectedLongRide();
+		boolean inLong = b.wasRiding && (b.ridesInPhase >= 2 || now - b.rideStart > 1600);
+		long left = inLong ? longRide - (now - b.rideStart) : LASER_HOP_GAP_MS + longRide - (now - b.laserSince);
+		if (!inLong) left = Math.max(left, longRide);
+		return left <= 0 ? -1 : left / 1000.0;
+	}
+
+	private static String laserLeftText(Boss b, long now, String fmt) {
+		double left = laserLeft(b, now);
+		return left < 0 ? Lang.t("gleich vorbei", "ending") : Lang.t("noch ", "") + String.format(Format.locale(), fmt, left);
+	}
+
+	/** Nächster bekannte Boss dieser Art (auch fremde) zu einem Entity, gemessen am Mob, sonst am Schild. */
+	private static Boss nearestBoss(Minecraft mc, Entity e, Type type) {
+		Boss best = null;
+		double bestD = Double.MAX_VALUE;
+		for (Boss o : bosses.values()) {
+			if (o.type != type || o.demon) continue;
+			Entity at = o.mobId >= 0 ? mc.level.getEntity(o.mobId) : null;
+			if (at == null) at = mc.level.getEntity(o.plateId);
+			if (at == null) continue;
+			double d = at.distanceToSqr(e);
+			if (d < bestD) {
+				bestD = d;
+				best = o;
+			}
+		}
+		return best;
+	}
+
+	/** Liegt dieser Beacon-Block dort, wo in den letzten 8 s ein Beacon deines Bosses geflogen ist? */
+	private static boolean nearOwnBeacon(BlockPos pos) {
+		long now = System.currentTimeMillis();
+		Vec3 c = Vec3.atCenterOf(pos);
+		for (Map.Entry<Integer, Vec3> e : ownBeaconPos.entrySet()) {
+			Long seen = ownBeaconSeen.get(e.getKey());
+			if (seen == null || now - seen > 8_000) continue;
+			Vec3 p = e.getValue();
+			double dx = p.x - c.x, dz = p.z - c.z;
+			if (dx * dx + dz * dz <= 6 * 6 && Math.abs(p.y - c.y) <= 8) return true;
+		}
+		return false;
+	}
+
 	// ------------------------------------------------------------------ Inferno Demonlord
 
+	/**
+	 * Boss und Dämonen (Quazii, Typhoeus) tragen ein Attunement-Schild "ASHEN ♨8 04:19": die ♨-Zahl sind die Treffer bis
+	 * zum nächsten Wechsel. In der Dämonen-Phase ist der Boss selbst weg – die Dämonen sind eigene Einträge mit eigenem
+	 * "… SLAYER BOSS"-Schild (gemessen 2026-12-10, Inferno IV).
+	 */
 	private static void inferno(Minecraft mc, Boss b, Entity center) {
-		Entity plate = mc.level.getEntity(b.plateId);
-		String att = plate != null ? attunementAt(mc, plate) : null;
-		if (att != null) setAttunement(b, att, "Schild");
+		boolean dead = b.maxHp > 0 && b.curHp == 0;
+		if (b.liveAttunement != null && !dead) setAttunement(b, b.liveAttunement, "Schild");
+		if (b.demon) {
+			if (!dead && b.once.add("demon")) {
+				debug("Dämon " + demonName(b) + " von " + b.owner + " (Mob " + (b.mobId >= 0 && mc.level.getEntity(b.mobId) != null
+						? mc.level.getEntity(b.mobId).getClass().getSimpleName() : "nicht gefunden") + ", Attunement " + b.liveAttunement + ")");
+				if (on(SlayerOptions.BLAZE_DEMONS)) {
+					alert("demon" + b.plateId, Lang.t("DÄMON: ", "DEMON: ") + demonName(b).toUpperCase(Locale.ROOT),
+							b.liveAttunement != null ? daggerHint(mc, b.liveAttunement) : Lang.t("IMMUN", "IMMUNE"), SlayerOptions.alertColor(SlayerOptions.BLAZE_DEMONS_COLOR, 0xFF4D5E), true);
+				}
+			}
+			return;
+		}
 
 		AABB area = center.getBoundingBox().inflate(25, 10, 25);
 		for (Entity e : mc.level.getEntities(center, area)) {
@@ -517,63 +713,114 @@ public final class BossHelper {
 			if (t.isEmpty()) continue;
 			Matcher m = PILLAR.matcher(t);
 			if (m.find()) {
-				pillars.put(e.getId(), t);
-				if (on(SlayerOptions.BLAZE_PILLAR)) alert("pillar" + e.getId(), Lang.t("FEUERSÄULE!", "FIRE PILLAR!"), t, 0xFF8A00, true);
-			}
-			String up = t.toUpperCase(Locale.ROOT);
-			if ((up.contains("QUAZII") || up.contains("TYPHOEUS")) && t.contains("❤")) {
-				String name = up.contains("QUAZII") ? "Quazii" : "Typhoeus";
-				boolean dead = t.contains(" 0/");
-				String demonAtt = attunementAt(mc, e);
-				demons.put(e.getId(), name + (demonAtt != null ? " · " + demonAtt : "") + (dead ? Lang.t(" (tot)", " (dead)") : ""));
-				if (dead) continue;
-				Entity mob = findMob(mc, e, Type.INFERNO);
-				if (mob != null) extraTargets.put(mob.getId(), C_EXTRA);
-				if (on(SlayerOptions.BLAZE_DEMONS)) {
-					alert("demon" + e.getId(), Lang.t("DÄMON: ", "DEMON: ") + name.toUpperCase(Locale.ROOT),
-							demonAtt != null ? dagger(demonAtt) + " · " + Lang.t("Modus ", "mode ") + cap(demonAtt) : "", 0xFF4D5E, true);
-				}
+				// Hypixel-Schild "7s 8 hits" sauber als "7 s · 8 Hits"
+				String pillar = m.group(1) + " s · " + m.group(2) + Lang.t(" Hits", " hits");
+				pillars.put(e.getId(), pillar);
+				if (on(SlayerOptions.BLAZE_PILLAR)) alert("pillar" + e.getId(), Lang.t("FEUERSÄULE!", "FIRE PILLAR!"), pillar, SlayerOptions.alertColor(SlayerOptions.BLAZE_PILLAR_COLOR, 0xFF8A00), true);
 			}
 		}
 	}
 
-	/** Attunement-Schild ("ASHEN ♨8 04:19") direkt unter einem Namensschild. */
-	private static String attunementAt(Minecraft mc, Entity plate) {
-		AABB box = new AABB(plate.getX() - 0.5, plate.getY() - 3, plate.getZ() - 0.5, plate.getX() + 0.5, plate.getY() + 0.5, plate.getZ() + 0.5);
-		String best = null;
-		double bestD = Double.MAX_VALUE;
-		for (Entity e : mc.level.getEntities(plate, box)) {
-			Matcher m = ATTUNE_LINE.matcher(text(e).trim());
-			if (!m.find()) continue;
-			double d = horizontalDistSqr(e, plate) * 4 + Math.abs(plate.getY() - e.getY());
-			if (d < bestD) {
-				bestD = d;
-				best = m.group(1);
-			}
+	private static String demonName(Boss b) {
+		return b.plateName.toUpperCase(Locale.ROOT).contains("QUAZII") ? "Quazii" : "Typhoeus";
+	}
+
+	/** Lebende eigene Dämonen (für Anzeige und HUD). */
+	private static List<Boss> ownDemons() {
+		List<Boss> out = new ArrayList<>();
+		for (Boss o : bosses.values()) {
+			if (o.demon && o.relevant && isOwn(o) && o.curHp != 0) out.add(o);
 		}
-		return best;
+		return out;
 	}
 
 	private static void setAttunement(Boss b, String att, String source) {
 		if (att.equals(b.attunement)) return;
-		debug("Attunement: " + att + " (" + source + ")");
+		debug("Attunement: " + (b.demon ? demonName(b) + " " : "") + att + " (" + source + (b.attHits >= 0 ? ", " + b.attHits + " Hits" : "") + ")");
 		b.attunement = att;
-		if (on(SlayerOptions.BLAZE_DAGGER)) alertAlways(att, dagger(att) + " · " + Lang.t("Modus ", "mode ") + cap(att), attColor(att));
+		if (!on(SlayerOptions.BLAZE_DAGGER)) return;
+		String who = b.demon ? demonName(b).toUpperCase(Locale.ROOT) + " · " : "";
+		alertAlways(who + att, daggerHint(Minecraft.getInstance(), att), SlayerOptions.alertColor(SlayerOptions.BLAZE_DAGGER_COLOR, attColor(att)));
 	}
+
+	/** Untertitel der Attunement-Meldung: "Pyrochaos Dagger · Modus Ashen" (dein Dagger aus dem Inventar). */
+	private static String daggerHint(Minecraft mc, String att) {
+		String d = mc.player != null ? daggerText(mc, att).replace(Lang.t(" (Modus wechseln)", " (switch mode)"), "") : dagger(att);
+		return d + " · " + Lang.t("Modus ", "mode ") + cap(att);
+	}
+
+	/**
+	 * Zeile unter dem Fadenkreuz: "SPIRIT · Deathripper Dagger · 4 Hits" (Dämonen mit Namen davor, "IMMUN" wenn man ihn
+	 * gerade nicht treffen kann).
+	 */
+	private static void attunementLine(Minecraft mc, Boss b, List<String> texts, List<Integer> colors) {
+		String who = b.demon ? demonName(b).toUpperCase(Locale.ROOT) + ": " : "";
+		String att = b.liveAttunement != null ? b.liveAttunement : b.attunement;
+		if (b.liveAttunement == null && b.stack.contains("IMMUNE")) {
+			texts.add(who + Lang.t("IMMUN", "IMMUNE"));
+			colors.add(0xFF9AA4B2);
+			return;
+		}
+		if (att == null) return;
+		StringBuilder line = new StringBuilder(who).append(att).append(" · ").append(daggerText(mc, att));
+		if (b.attHits >= 0) line.append(" · ").append(b.attHits).append(" Hits");
+		texts.add(line.toString());
+		colors.add(0xFF000000 | attColor(att));
+	}
+
+	/**
+	 * Passender Dagger aus deinem Inventar, z. B. "Deathripper Dagger" – mit Hinweis, wenn er im falschen Modus steht
+	 * (Beschreibung "Attuned: Crystal", gemessen 2026-12-10). Ohne Dagger im Inventar: die Namen der passenden Reihe.
+	 */
+	private static String daggerText(Minecraft mc, String att) {
+		boolean needFire = att.equals("ASHEN") || att.equals("AURIC");
+		var inv = mc.player.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack s = inv.getItem(i);
+			if (s.isEmpty()) continue;
+			String name = s.getHoverName().getString();
+			boolean fire = name.contains("Firedust") || name.contains("Burstfire") || name.contains("Heartfire") || name.contains("Pyrochaos");
+			boolean kindle = name.contains("Kindlebane") || name.contains("Mawdredge") || name.contains("Twilight") || name.contains("Deathripper");
+			if (needFire ? !fire : !kindle) continue;
+			// Reforge (z. B. "Fabled") weglassen: nur "<Name> Dagger"
+			String[] words = name.trim().split("\\s+");
+			String shortName = words.length >= 2 ? words[words.length - 2] + " " + words[words.length - 1] : name;
+			String mode = null;
+			for (String l : io.github.virtualplaygroundv1.hypixelslayer.client.slayer.RngMeter.loreLines(s)) {
+				if (l.trim().startsWith("Attuned:")) mode = l.trim().substring(8).trim().toUpperCase(Locale.ROOT);
+			}
+			if (mode != null && !mode.equals(att)) return shortName + Lang.t(" (Modus wechseln)", " (switch mode)");
+			return shortName;
+		}
+		return dagger(att);
+	}
+
+	/** Debug: Name und Beschreibung des gehaltenen Daggers einmal ins Log (um später auch den Modus prüfen zu können). */
+	private static void logDagger(Minecraft mc) {
+		ItemStack held = mc.player.getMainHandItem();
+		String name = held.getHoverName().getString();
+		boolean dagger = name.contains("Firedust") || name.contains("Burstfire") || name.contains("Heartfire") || name.contains("Pyrochaos")
+				|| name.contains("Kindlebane") || name.contains("Mawdredge") || name.contains("Twilight") || name.contains("Deathripper");
+		// Kurz: "Waffe: Deathripper Dagger (Modus Crystal)" bei jedem Wechsel von Waffe oder Modus
+		String mode = "?";
+		if (dagger) {
+			for (String l : io.github.virtualplaygroundv1.hypixelslayer.client.slayer.RngMeter.loreLines(held)) {
+				if (l.trim().startsWith("Attuned:")) mode = l.trim().substring(8).trim();
+			}
+		}
+		String key = dagger ? name + " (Modus " + mode + ")" : "kein Dagger ('" + name + "')";
+		if (key.equals(loggedDagger)) return;
+		boolean first = loggedDagger.isEmpty();
+		loggedDagger = key;
+		if (!first || dagger) debug("Waffe: " + key);
+	}
+
+	/** Zuletzt ins Log geschriebene Inferno-Anzeige unter dem Fadenkreuz (nur Änderungen loggen). */
+	private static String loggedInfernoLine = "";
 
 	/** Welcher Dagger zu welcher Attunement passt (Firedust-Reihe: Ashen/Auric, Kindlebane-Reihe: Spirit/Crystal). */
 	private static String dagger(String att) {
-		return att.equals("ASHEN") || att.equals("AURIC") ? "Firedust / Burstfire / Heartfire" : "Kindlebane / Mawdredge / Deathripper";
-	}
-
-	/** null = kein Dagger in der Hand, true = passt, false = falsch. */
-	private static Boolean daggerMatches(Minecraft mc, String att) {
-		String held = mc.player.getMainHandItem().getHoverName().getString();
-		boolean fire = held.contains("Firedust") || held.contains("Burstfire") || held.contains("Heartfire");
-		boolean kindle = held.contains("Kindlebane") || held.contains("Mawdredge") || held.contains("Deathripper");
-		if (!fire && !kindle) return null;
-		boolean needFire = att.equals("ASHEN") || att.equals("AURIC");
-		return needFire == fire;
+		return att.equals("ASHEN") || att.equals("AURIC") ? "Firedust / Burstfire / Heartfire / Pyrochaos" : "Kindlebane / Mawdredge / Twilight / Deathripper";
 	}
 
 	private static int attColor(String att) {
@@ -594,12 +841,26 @@ public final class BossHelper {
 		if (boom && !b.boom) {
 			debug("Thermonuclear beginnt");
 			if (on(SlayerOptions.REV_THERMO)) alert("thermo" + b.plateId + "_" + System.currentTimeMillis() / 1000, "THERMONUCLEAR!",
-					Lang.t("Explosion – weg vom Boss!", "Explosion – get away!"), 0xFF4D5E, true);
+					Lang.t("Explosion – weg vom Boss!", "Explosion – get away!"), SlayerOptions.alertColor(SlayerOptions.REV_THERMO_COLOR, 0xFF4D5E), true);
 		}
 		b.boom = boom;
-		if (up.contains("ENRAGE") && on(SlayerOptions.REV_ENRAGE)) {
-			alert("enrage" + b.plateId + "_" + (System.currentTimeMillis() / 10_000), "ENRAGE!", Lang.t("Boss ist wütend", "Boss is enraged"), 0xFF4D5E, true);
+		// Gemessen 2026-12-09 (Rev T4): Timer-Schild "ENRAGED 02:13" – nur beim Wechsel melden, nicht alle 10 s erneut
+		boolean enraged = up.contains("ENRAGE");
+		if (enraged && !b.enraged) {
+			debug("Enrage beginnt");
+			if (on(SlayerOptions.REV_ENRAGE)) alert("enrage" + b.plateId + "_" + System.currentTimeMillis(), "ENRAGE!", Lang.t("Boss macht mehr Schaden", "Boss deals more damage"), SlayerOptions.alertColor(SlayerOptions.REV_ENRAGE_COLOR, 0xFF4D5E), true);
 		}
+		b.enraged = enraged;
+		// Vorwarnung: gemessen 2026-12-09 stand ~6 s vor "ENRAGED" das Timer-Schild auf "Mad 02:19"
+		boolean mad = !enraged && MAD.matcher(b.stack).find();
+		if (mad && !b.mad) {
+			debug("Mad (Enrage kommt gleich)");
+			if (SlayerConfig.active(SlayerOptions.REV_ENRAGE_WARN)) alert("mad" + b.plateId + "_" + System.currentTimeMillis(),
+					Lang.t("ENRAGE GLEICH!", "ENRAGE SOON!"), Lang.t("Boss macht gleich mehr Schaden", "Boss will deal more damage soon"), SlayerOptions.alertColor(SlayerOptions.REV_ENRAGE_WARN_COLOR, 0xFFB547), true);
+		} else if (!mad && b.mad) {
+			debug("Mad vorbei" + (enraged ? " – Enrage" : ""));
+		}
+		b.mad = mad;
 		// TNT: Hypixel nutzt einen Rüstungsständer mit TNT auf dem Kopf (Explosive Assault)
 		AABB area = center.getBoundingBox().inflate(16, 10, 16);
 		for (Entity e : mc.level.getEntities(center, area)) {
@@ -608,7 +869,7 @@ public final class BossHelper {
 			if (!isTnt) continue;
 			tnt.put(e.getId(), e instanceof PrimedTnt p ? p.getFuse() : -1);
 			if (on(SlayerOptions.REV_TNT) && e.distanceToSqr(mc.player) < 6 * 6) {
-				alert("tnt_" + System.currentTimeMillis() / 8000, "TNT!", Lang.t("Ausweichen!", "Dodge!"), 0xFF4D5E, true);
+				alert("tnt_" + System.currentTimeMillis() / 8000, "TNT!", Lang.t("Ausweichen!", "Dodge!"), SlayerOptions.alertColor(SlayerOptions.REV_TNT_COLOR, 0xFF4D5E), true);
 			}
 		}
 	}
@@ -629,6 +890,7 @@ public final class BossHelper {
 		int possessed = -1;
 		String possessedName = null;
 		double possessedDist = Double.MAX_VALUE;
+		double nearest = Double.MAX_VALUE;
 		for (Entity e : mc.level.getEntities(center, area)) {
 			String t = text(e);
 			Matcher cm = SVEN_CHIEF.matcher(t);
@@ -638,9 +900,10 @@ public final class BossHelper {
 			pups++;
 			if (names.length() > 0) names.append(", ");
 			names.append(cm.group(1));
-			Entity mob = findMob(mc, e, Type.SVEN);
+			Entity mob = findMob(mc, e, Type.SVEN, false);
 			if (mob == null) continue;
 			chiefs.put(mob.getId(), cm.group(1));
+			if (b.t5 && bossMob != null) nearest = Math.min(nearest, mob.distanceTo(bossMob));
 			if (!b.t5 || !bossInvisible) continue;
 			// Gemessen: der besetzte Chief steht immer bei 0,0 m; Nachbarn kamen bis 0,7 m heran → eng (0,3 m) und den nächsten nehmen.
 			// Das Namensschild taugt nicht als Signal: es landet auch im Stapel eines Chiefs, der nur daneben steht.
@@ -669,18 +932,23 @@ public final class BossHelper {
 			b.protPct = pct;
 			for (int id : chiefs.keySet()) extraTargets.put(id, C_EXTRA);
 		} else {
-			svenT5(b, chiefs, possessed, possessedName, vuln, pct, now);
+			if (b.possessedId >= 0 && possessed < 0 && now - b.lastPossDebug > 500) {
+				b.lastPossDebug = now;
+				debug(String.format(Locale.GERMAN, "Besetzung nicht gesehen: Boss unsichtbar=%s, nächster Chief %.2f m, seit %d ms",
+						bossInvisible, nearest, now - b.possessedSeen));
+			}
+			svenT5(b, chiefs, possessed, possessedName, vuln, pct, now, bossInvisible);
 			return;
 		}
 		boolean prot = pct > 0 || b.stack.contains("Protected") || pups > 0;
 		if (prot && !b.protectedPhase) {
 			debug("Welpen-Phase beginnt (" + pups + " Welpen)");
 			if (on(SlayerOptions.SVEN_PUPS)) alert("pups" + b.plateId + "_" + System.currentTimeMillis() / 1000, Lang.t("WELPEN!", "PUPS!"),
-					Lang.t("Welpen töten – Boss geschützt", "Kill the pups – boss protected"), 0xFFB547, true);
+					Lang.t("Welpen töten – Boss geschützt", "Kill the pups – boss protected"), SlayerOptions.alertColor(SlayerOptions.SVEN_PUPS_COLOR, 0xFFB547), true);
 		} else if (!prot && b.protectedPhase) {
 			debug("Welpen-Phase vorbei");
-			if (on(SlayerOptions.SVEN_PUPS)) alert("pupsend" + b.plateId + "_" + System.currentTimeMillis() / 1000, Lang.t("Welpen weg!", "Pups gone!"),
-					Lang.t("Jetzt wieder Schaden machen", "Deal damage again"), 0x4ADE80, false);
+			if (on(SlayerOptions.SVEN_PUPS)) alert("pupsend" + b.plateId + "_" + System.currentTimeMillis() / 1000, Lang.t("WELPEN WEG!", "PUPS GONE!"),
+					Lang.t("Jetzt wieder Schaden machen", "Deal damage again"), SlayerOptions.alertColor(SlayerOptions.SVEN_PUPS_COLOR, 0x4ADE80), false);
 		}
 		b.protectedPhase = prot;
 	}
@@ -691,7 +959,8 @@ public final class BossHelper {
 	 * Einen anderen töten → Spectrerush, "Vulnerable (5s) Protected (80%)", +5 Bloodfrenzy. Das Leben bleibt bei 66 %
 	 * und 33 % stehen, bis wieder ein besetzter Chief stirbt; ab 33 % (Polterage) wird nicht mehr besetzt.
 	 */
-	private static void svenT5(Boss b, Map<Integer, String> chiefs, int possessed, String possessedName, int vuln, int pct, long now) {
+	private static void svenT5(Boss b, Map<Integer, String> chiefs, int possessed, String possessedName, int vuln, int pct, long now,
+							   boolean bossInvisible) {
 		// Nach einem Kill (verwundbar) steckt der Boss in keinem Chief mehr
 		if (vuln >= 0) { possessed = -1; b.killSincePoss = true; }
 		if (possessed >= 0) {
@@ -702,15 +971,17 @@ public final class BossHelper {
 				debug("Besetzt: " + possessedName + " (Boss " + Format.fixedShort(b.curHp) + ")");
 				b.vulnAnnounced = 0; // neue Besetzung → der nächste Kill wird wieder gemeldet
 				if (on(SlayerOptions.SVEN_POSSESSED) && isOwn(b)) {
-					alert("poss" + b.plateId + "_" + possessed, Lang.t("TÖTE ", "KILL ") + possessedName.toUpperCase(Locale.ROOT),
-							Lang.t("Der Boss steckt im " + possessedName + " Wolf", "The boss is inside the " + possessedName + " Wolf"), 0x4ADE80, true);
+					alert("poss" + b.plateId + "_" + possessed, Lang.t("TÖTE ", "KILL ") + possessedName.toUpperCase(Locale.ROOT) + " WOLF",
+							Lang.t("Der Boss steckt im " + possessedName + " Wolf", "The boss is inside the " + possessedName + " Wolf"), SlayerOptions.alertColor(SlayerOptions.SVEN_POSSESSED_COLOR, 0x4ADE80), true);
 				}
 			}
 			b.possessedId = possessed;
 			b.lastPossessedId = possessed;
 			b.possessedName = possessedName;
 			b.possessedSeen = now;
-		} else if (b.possessedId >= 0 && (vuln >= 0 || now - b.possessedSeen > 1500 || !chiefs.containsKey(b.possessedId))) {
+		// Solange der Boss unsichtbar bleibt, steckt er noch im Chief, auch wenn der Abstand kurz größer wird
+		} else if (b.possessedId >= 0 && (vuln >= 0 || (now - b.possessedSeen > 1500 && !bossInvisible) || !chiefs.containsKey(b.possessedId))) {
+			debug("Besetzung beendet (" + (vuln >= 0 ? "verwundbar" : !chiefs.containsKey(b.possessedId) ? "Chief weg" : "Boss wieder sichtbar") + ")");
 			b.possessedId = -1;
 			b.possessedName = null;
 		}
@@ -721,14 +992,15 @@ public final class BossHelper {
 			debug(wrong ? "Falscher Chief getötet: Spectrerush, Boss " + pct + " % geschützt" : "Richtiger Chief: Boss verwundbar");
 			if (on(SlayerOptions.SVEN_POSSESSED) && isOwn(b)) {
 				if (wrong) alert("wrong" + b.plateId + "_" + now / 3000, Lang.t("FALSCHER CHIEF!", "WRONG CHIEF!"),
-						Lang.t("Spectrerush – Boss " + pct + " % geschützt", "Spectrerush – boss " + pct + "% protected"), 0xFF4D5E, true);
+						Lang.t("Spectrerush – Boss " + pct + " % geschützt", "Spectrerush – boss " + pct + "% protected"), SlayerOptions.alertColor(SlayerOptions.SVEN_POSSESSED_COLOR, 0xFF4D5E), true);
 				else alert("vuln" + b.plateId + "_" + now / 3000, Lang.t("VERWUNDBAR!", "VULNERABLE!"),
-						Lang.t("Jetzt Schaden auf den Boss", "Damage the boss now"), 0x4ADE80, true);
+						Lang.t("Jetzt Schaden auf den Boss", "Damage the boss now"), SlayerOptions.alertColor(SlayerOptions.SVEN_POSSESSED_COLOR, 0x4ADE80), true);
 			}
 		}
 		b.vulnerable = vuln;
 		b.protPct = pct;
 		b.protectedPhase = false;
+		if (isOwn(b)) ownT5Chiefs.addAll(chiefs.keySet());
 		if (!on(SlayerOptions.SVEN_POSSESSED)) {
 			for (int id : chiefs.keySet()) extraTargets.put(id, C_EXTRA);
 			return;
@@ -776,21 +1048,39 @@ public final class BossHelper {
 	private static void tarantula(Minecraft mc, Boss b, Entity mob, Entity center) {
 		AABB area = center.getBoundingBox().inflate(16, 8, 16);
 		int eggsBefore = b.eggs;
+		Set<Integer> ownEggs = new HashSet<>();
+		b.companions.clear();
 		for (Entity e : mc.level.getEntities(center, area)) {
 			if (e == mob) continue;
 			String t = Sidebar.entityText(e);
+			// T5: der Boss besteht aus mehreren Spinnen – Phase 1 zwei übereinander, Phase 2 "Grumm" und "Dinnerbone"
+			// (verkehrt herum). Die sichtbaren gehören zur Markierung, das unsichtbare Treffer-Mob in der Mitte nicht.
+			if (e instanceof Spider && mob != null && !e.isInvisible()) {
+				String name = e.hasCustomName() && e.getCustomName() != null ? e.getCustomName().getString() : "";
+				boolean twin = (name.equals("Grumm") || name.equals("Dinnerbone")) && e.distanceToSqr(mob) < 3 * 3;
+				boolean stacked = horizontalDistSqr(e, mob) < 0.8 * 0.8 && Math.abs(e.getY() - mob.getY()) < 3;
+				if (twin || stacked) {
+					b.companions.add(e.getId());
+					continue;
+				}
+			}
 			// Kleine Spinnen in Boss-Nähe
 			if (e instanceof Spider && e.distanceToSqr(center) < 10 * 10 && on(SlayerOptions.TARA_SPIDERS)) {
 				extraTargets.put(e.getId(), C_EXTRA);
 			}
-			// Eier: Schild mit "Egg", Rüstungsständer mit Ei/Kopf auf dem Kopf
-			if (t.contains("Egg")) {
-				eggEntities.add(e.getId());
-			} else if (e instanceof ArmorStand stand && t.isEmpty()) {
+			// Eier: Schild mit "Egg", Rüstungsständer mit Kopf. Gemessen (T5): die eigenen liegen im Ring 3–10 m um den
+			// Boss. Weiter weg bzw. näher an einem fremden Tarantula = fremde Eier (die lösten falsche Meldungen aus).
+			boolean egg = t.contains("Egg");
+			if (!egg && e instanceof ArmorStand stand && t.isEmpty()) {
 				ItemStack head = stand.getItemBySlot(EquipmentSlot.HEAD);
-				if (!head.isEmpty() && (itemId(head).contains("egg") || head.is(Items.PLAYER_HEAD))) eggEntities.add(e.getId());
+				egg = !head.isEmpty() && (itemId(head).contains("egg") || head.is(Items.PLAYER_HEAD));
 			}
+			if (!egg) continue;
+			double d = e.distanceTo(center);
+			if (d < 2.5 || d > 10.5 || nearestBoss(mc, e, Type.TARANTULA) != b) continue;
+			ownEggs.add(e.getId());
 		}
+		eggEntities.addAll(ownEggs);
 		if (ticks % 4 == 0) {
 			eggBlocks.clear();
 			BlockPos c = center.blockPosition();
@@ -805,11 +1095,11 @@ public final class BossHelper {
 				}
 			}
 		}
-		int eggs = eggEntities.size() + eggBlocks.size();
+		int eggs = ownEggs.size() + eggBlocks.size();
 		b.eggs = eggs;
 		if (eggs > eggsBefore) {
 			StringBuilder what = new StringBuilder();
-			for (int id : eggEntities) {
+			for (int id : ownEggs) {
 				Entity e = mc.level.getEntity(id);
 				if (e == null) continue;
 				what.append(" | ").append(e.getClass().getSimpleName()).append(" '").append(text(e)).append("'");
@@ -818,8 +1108,11 @@ public final class BossHelper {
 			}
 			debug("Eier: " + eggs + " (Entities " + eggEntities.size() + ", Blöcke " + eggBlocks.size() + ")" + what);
 		}
-		if (eggs > 0 && eggsBefore == 0 && on(SlayerOptions.TARA_EGGS)) {
-			alert("eggs" + b.plateId + "_" + (System.currentTimeMillis() / 8_000), Lang.t("EIER!", "EGGS!"), eggs + Lang.t(" Eier zerstören", " eggs to break"), 0xFF8A00, true);
+		// Eine Eier-Welle hat 8–12 Eier: erst ab 4 melden (einzelne Köpfe in der Nähe sind keine Eier-Phase)
+		if (eggs == 0) b.eggAlerted = false;
+		if (eggs >= 4 && !b.eggAlerted && on(SlayerOptions.TARA_EGGS)) {
+			b.eggAlerted = true;
+			alert("eggs" + b.plateId + "_" + System.currentTimeMillis(), Lang.t("EIER ZERSTÖREN!", "KILL EGGS!"), "", SlayerOptions.alertColor(SlayerOptions.TARA_EGGS_COLOR, 0xFF8A00), true);
 		}
 	}
 
@@ -829,12 +1122,12 @@ public final class BossHelper {
 		String up = b.stack.toUpperCase(Locale.ROOT);
 		long t = System.currentTimeMillis();
 		if (up.contains("TWINCLAWS") && on(SlayerOptions.VAMP_TWINCLAWS)) {
-			alert("twin" + b.plateId + "_" + (t / 6_000), "TWINCLAWS!", Lang.t("Holy Ice benutzen!", "Use Holy Ice!"), 0x5EEAD4, true);
+			alert("twin" + b.plateId + "_" + (t / 6_000), "TWINCLAWS!", Lang.t("Holy Ice benutzen!", "Use Holy Ice!"), SlayerOptions.alertColor(SlayerOptions.VAMP_TWINCLAWS_COLOR, 0x5EEAD4), true);
 		}
 		boolean stake = b.stack.contains("҉") || (b.maxHp > 0 && b.curHp > 0 && b.curHp <= b.maxHp * 0.2);
-		if (stake && on(SlayerOptions.VAMP_STAKE)) alert("stake" + b.plateId, "STAKE!", Lang.t("Mit dem Steak Stake erledigen", "Finish it with the Steak Stake"), 0xFF4D5E, true);
-		if (up.contains("ICHOR") && on(SlayerOptions.VAMP_ICHOR)) alert("ichor" + b.plateId + "_" + (t / 10_000), "ICHOR!", Lang.t("Blutpfütze – ausweichen", "Blood pool – move"), 0xFF4D5E, true);
-		if (up.contains("MANIA") && on(SlayerOptions.VAMP_ICHOR)) alert("mania" + b.plateId + "_" + (t / 10_000), "MANIA!", Lang.t("Boss im Rausch – aufpassen", "Boss in mania – careful"), 0xFFB547, true);
+		if (stake && on(SlayerOptions.VAMP_STAKE)) alert("stake" + b.plateId, "STAKE!", Lang.t("Mit dem Steak Stake erledigen", "Finish it with the Steak Stake"), SlayerOptions.alertColor(SlayerOptions.VAMP_STAKE_COLOR, 0xFF4D5E), true);
+		if (up.contains("ICHOR") && on(SlayerOptions.VAMP_ICHOR)) alert("ichor" + b.plateId + "_" + (t / 10_000), "ICHOR!", Lang.t("Blutpfütze – ausweichen", "Blood pool – move"), SlayerOptions.alertColor(SlayerOptions.VAMP_ICHOR_COLOR, 0xFF4D5E), true);
+		if (up.contains("MANIA") && on(SlayerOptions.VAMP_ICHOR)) alert("mania" + b.plateId + "_" + (t / 10_000), "MANIA!", Lang.t("Boss im Rausch – aufpassen", "Boss in mania – careful"), SlayerOptions.alertColor(SlayerOptions.VAMP_ICHOR_COLOR, 0xFFB547), true);
 	}
 
 	// ------------------------------------------------------------------ Chat
@@ -844,21 +1137,15 @@ public final class BossHelper {
 		boolean any = false;
 		for (Boss b : bosses.values()) any |= b.relevant;
 		if (!any) return;
-		// Blaze: "Strike using the ASHEN attunement on your dagger!" kommt, wenn du mit dem falschen Modus schlägst
+		// Blaze: "Strike using the ASHEN attunement on your dagger!" – nur noch als Ersatz, falls das Schild fehlt.
+		// Keine "Falsche Waffe"-Meldung mehr: Hypixel schickt sie verzögert (oft nach dem Wechsel), das hat verwirrt (Test 2026-12-10).
 		Matcher strike = STRIKE.matcher(clean);
 		if (strike.find() && on(SlayerOptions.BLAZE_DAGGER)) {
 			String att = strike.group(1);
 			for (Boss b : bosses.values()) if (b.type == Type.INFERNO && isOwn(b) && b.attunement == null) setAttunement(b, att, "Chat");
-			alert("strike_" + (System.currentTimeMillis() / 2000), Lang.t("FALSCHER MODUS!", "WRONG MODE!"),
-					Lang.t("Wechseln auf ", "Switch to ") + cap(att) + " · " + dagger(att), attColor(att), true);
 		}
-		String up = clean.toUpperCase(Locale.ROOT);
-		if (up.contains("THERMONUCLEAR") && on(SlayerOptions.REV_THERMO)) {
-			alert("thermochat_" + (System.currentTimeMillis() / 10_000), "THERMONUCLEAR!", Lang.t("Explosion – weg vom Boss!", "Explosion – get away!"), 0xFF4D5E, true);
-		}
-		if (up.contains("ENRAGE") && on(SlayerOptions.REV_ENRAGE)) {
-			alert("enragechat_" + (System.currentTimeMillis() / 10_000), "ENRAGE!", Lang.t("Boss ist wütend", "Boss is enraged"), 0xFF4D5E, true);
-		}
+		// Thermonuclear und Enrage nur noch über das Timer-Schild ("Boom! 02:29", "ENRAGED 02:13"): Hypixel schreibt dazu
+		// nichts in den Chat (in keinem Log gefunden), die Chat-Suche löste nur bei Spieler-Nachrichten wie "enraged" aus.
 	}
 
 	// ------------------------------------------------------------------ Meldungen
@@ -901,13 +1188,24 @@ public final class BossHelper {
 						colors.add(0xFFFF2E4D);
 					}
 				}
+				// Genau eine Phasen-Zeile: Laser (Restzeit) > Schild (Rest-Hits) > Schaden
+				String phaseLine = null;
+				int phaseColor = 0;
 				if (b.laser && on(SlayerOptions.EMAN_LASER)) {
-					texts.add("LASER " + String.format(Format.locale(), "%.1f s", (now - b.laserSince) / 1000.0));
-					colors.add(0xFFC77DFF);
+					phaseLine = Lang.t("LASER-PHASE · ", "LASER PHASE · ") + laserLeftText(b, now, "%.1f s");
+					phaseColor = 0xFFC77DFF;
+				} else if (b.laser) {
+					phaseLine = null;
+				} else if (b.hits > 0 && on(SlayerOptions.EMAN_HITS)) {
+					phaseLine = Lang.t("SCHILD ZERSTÖREN · ", "SHIELD BREAK · ") + b.hits + " Hits";
+					phaseColor = 0xFFE879F9;
+				} else if (b.hits <= 0 && b.curHp != 0 && on(SlayerOptions.EMAN_WEAPON)) {
+					phaseLine = Lang.t("NAHKAMPF / DPS", "MELEE / DPS");
+					phaseColor = 0xFF4ADE80;
 				}
-				if (b.hits > 0 && on(SlayerOptions.EMAN_HITS)) {
-					texts.add(b.hits + " HITS");
-					colors.add(0xFFE879F9);
+				if (phaseLine != null) {
+					texts.add(phaseLine);
+					colors.add(phaseColor);
 				}
 				if (b.heads > 0 && on(SlayerOptions.EMAN_HEADS)) {
 					texts.add(b.heads + Lang.t(" KÖPFE", " SKULLS"));
@@ -915,18 +1213,27 @@ public final class BossHelper {
 				}
 			}
 			if (b.type == Type.INFERNO) {
-				if (b.attunement != null && on(SlayerOptions.BLAZE_DAGGER)) {
-					Boolean ok = daggerMatches(mc, b.attunement);
-					String suffix = ok == null ? "" : ok ? " ✔" : Lang.t("  · FALSCHER DAGGER!", "  · WRONG DAGGER!");
-					texts.add(b.attunement + suffix);
-					colors.add(ok != null && !ok ? 0xFFFF4D5E : 0xFF000000 | attColor(b.attunement));
+				if (on(SlayerOptions.BLAZE_DAGGER)) {
+					int from = texts.size();
+					attunementLine(mc, b, texts, colors);
+					// Dämonen-Phase: jeder Dämon mit eigenem Attunement
+					for (Boss d : ownDemons()) if (d != b) attunementLine(mc, d, texts, colors);
+					String shown = String.join(" || ", texts.subList(from, texts.size()));
+					if (!shown.equals(loggedInfernoLine)) {
+						loggedInfernoLine = shown;
+						debug("Anzeige: " + (shown.isEmpty() ? "–" : shown));
+					}
 				}
 				if (on(SlayerOptions.BLAZE_PILLAR)) {
 					for (String p : pillars.values()) {
-						texts.add(Lang.t("SÄULE ", "PILLAR ") + p);
+						texts.add(Lang.t("FEUERSÄULE · ", "FIRE PILLAR · ") + p);
 						colors.add(0xFFFF8A00);
 					}
 				}
+			}
+			if (b.type == Type.REVENANT && b.mad && SlayerConfig.active(SlayerOptions.REV_ENRAGE_WARN)) {
+				texts.add(Lang.t("ENRAGE KOMMT GLEICH", "ENRAGE INCOMING"));
+				colors.add(0xFFFFB547);
 			}
 			if (b.type == Type.REVENANT && on(SlayerOptions.REV_THERMO) && b.boom) {
 				texts.add(Lang.t("BOOM! – WEG VOM BOSS", "BOOM! – GET AWAY"));
@@ -948,7 +1255,7 @@ public final class BossHelper {
 							: Lang.t("BOSS VERWUNDBAR · ", "BOSS VULNERABLE · ") + b.vulnerable + " s");
 					colors.add(b.protPct > 0 ? 0xFFFF4D5E : 0xFF4ADE80);
 				} else if (b.possessedName != null) {
-					texts.add(Lang.t("TÖTE: ", "KILL: ") + b.possessedName.toUpperCase(Locale.ROOT) + " WOLF");
+					texts.add(Lang.t("TÖTE ", "KILL ") + b.possessedName.toUpperCase(Locale.ROOT) + " WOLF");
 					colors.add(0xFF4ADE80);
 				}
 			}
@@ -957,7 +1264,7 @@ public final class BossHelper {
 				colors.add(0xFFFFB547);
 			}
 			if (b.type == Type.TARANTULA && on(SlayerOptions.TARA_EGGS) && eggEntities.size() + eggBlocks.size() > 0) {
-				texts.add((eggEntities.size() + eggBlocks.size()) + Lang.t(" EIER", " EGGS"));
+				texts.add(Lang.t("EIER ZERSTÖREN!", "KILL EGGS!"));
 				colors.add(0xFFFF8A00);
 			}
 			if (b.type == Type.VAMPIRE && on(SlayerOptions.VAMP_TWINCLAWS) && b.stack.toUpperCase(Locale.ROOT).contains("TWINCLAWS")) {
@@ -986,11 +1293,16 @@ public final class BossHelper {
 	private static Boss primary() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.level == null) return null;
-		Boss best = null;
+		Boss best = null, ownDemon = null;
 		double bestD = Double.MAX_VALUE;
 		for (Boss b : bosses.values()) {
 			if (!b.relevant) continue;
-			if (isOwn(b)) return b;
+			if (isOwn(b)) {
+				// Eigener Boss zuerst; die Dämonen nur, solange der Boss selbst weg ist (bzw. tote Dämonen-Schilder gar nicht)
+				if (!b.demon) return b;
+				if (b.curHp != 0 && ownDemon == null) ownDemon = b;
+				continue;
+			}
 			Entity plate = mc.level.getEntity(b.plateId);
 			double d = plate != null ? plate.distanceToSqr(mc.player) : Double.MAX_VALUE;
 			if (d < bestD) {
@@ -998,14 +1310,46 @@ public final class BossHelper {
 				best = b;
 			}
 		}
-		return best;
+		return ownDemon != null ? ownDemon : best;
+	}
+
+	/** Dein eigener Boss (ohne Dämonen), sonst null. */
+	private static Boss ownBoss() {
+		for (Boss b : bosses.values()) if (b.relevant && !b.demon && isOwn(b)) return b;
+		return null;
+	}
+
+	/**
+	 * Aktuelle Phase deines Bosses für die Zeitanalyse. DAMAGE = angreifbar (ob du wirklich Schaden machst, prüft die
+	 * Zeitanalyse über das Leben). Ohne sichtbaren Boss: Dämonen-Phase (Inferno) oder "Boss weg".
+	 */
+	public static TimeAnalysis.Phase ownPhase() {
+		Boss b = ownBoss();
+		if (b == null || b.curHp == 0) {
+			return !ownDemons().isEmpty() ? TimeAnalysis.Phase.DEMONS : TimeAnalysis.Phase.GONE;
+		}
+		return switch (b.type) {
+			case VOIDGLOOM -> b.laser ? TimeAnalysis.Phase.LASER : b.hits > 0 ? TimeAnalysis.Phase.SHIELD : TimeAnalysis.Phase.DAMAGE;
+			// T5: angreifbar nur, wenn verwundbar (richtiger Chief getötet) oder in der letzten Phase (Polterage)
+			case SVEN -> b.t5 ? (b.vulnerable >= 0 || t5Phase(b) == 3 ? TimeAnalysis.Phase.DAMAGE : TimeAnalysis.Phase.CHIEFS)
+					: b.protectedPhase ? TimeAnalysis.Phase.PUPS : TimeAnalysis.Phase.DAMAGE;
+			case TARANTULA -> b.eggs > 0 ? TimeAnalysis.Phase.EGGS : TimeAnalysis.Phase.DAMAGE;
+			case REVENANT -> b.boom ? TimeAnalysis.Phase.THERMO : TimeAnalysis.Phase.DAMAGE;
+			case INFERNO, VAMPIRE -> TimeAnalysis.Phase.DAMAGE;
+		};
+	}
+
+	/** {Schild-ID, aktuelles Leben} deines Bosses (Leben -1 = gerade nicht ablesbar, z. B. Hitshield), sonst null. */
+	public static long[] ownHp() {
+		Boss b = ownBoss();
+		return b == null ? null : new long[] {b.plateId, b.curHp};
 	}
 
 	public static List<Line> hudLines() {
 		List<Line> out = new ArrayList<>();
 		Boss b = primary();
 		if (b == null) return out;
-		String title = b.type.display + (b.t5 ? " V" : "");
+		String title = b.demon ? b.type.display + " · " + Lang.t("Dämon ", "demon ") + demonName(b) : b.type.display + (b.t5 ? " V" : "");
 		if (!isOwn(b)) title += " · " + b.owner;
 		out.add(new Line("", title, 0xFFE879F9, true));
 		if (b.maxHp > 0 && b.curHp >= 0) {
@@ -1015,8 +1359,12 @@ public final class BossHelper {
 		}
 		out.add(new Line("Phase: ", phase(b), 0xFFF0F3F6));
 		if (b.timer >= 0) out.add(new Line(Lang.t("Zeit: ", "Time: "), String.format("%d:%02d", b.timer / 60, b.timer % 60), 0xFFF0F3F6));
-		if (b.type == Type.INFERNO && !demons.isEmpty()) {
-			for (String d : demons.values()) out.add(new Line(Lang.t("Dämon: ", "Demon: "), d, 0xFFFF4D5E));
+		if (b.type == Type.INFERNO) {
+			for (Boss d : ownDemons()) {
+				if (d == b) continue;
+				out.add(new Line(Lang.t("Dämon: ", "Demon: "), demonName(d) + (d.attunement != null ? " · " + d.attunement
+						+ (d.attHits >= 0 ? " ♨" + d.attHits : "") : ""), 0xFFFF4D5E));
+			}
 		}
 		return out;
 	}
@@ -1024,20 +1372,20 @@ public final class BossHelper {
 	private static String phase(Boss b) {
 		long now = System.currentTimeMillis();
 		return switch (b.type) {
-			case VOIDGLOOM -> b.laser ? Lang.t("Laser (", "Laser (") + (now - b.laserSince) / 1000 + " s)"
+			case VOIDGLOOM -> b.laser ? "Laser (" + laserLeftText(b, now, "%.0f s") + ")"
 					: !beacons.isEmpty() ? "Beacon!"
 					: b.hits > 0 ? "Hitshield (" + b.hits + ")"
 					: b.heads > 0 ? Lang.t("Köpfe (", "Skulls (") + b.heads + ")"
 					: Lang.t("Schaden", "Damage");
-			case INFERNO -> !demons.isEmpty() ? Lang.t("Dämonen", "Demons")
-					: b.attunement != null ? b.attunement + " · " + dagger(b.attunement).split(" ")[0]
+			case INFERNO -> b.attunement != null ? b.attunement + (b.attHits >= 0 ? " ♨" + b.attHits : "") + " · " + dagger(b.attunement).split(" ")[0]
+					: b.demon || !ownDemons().isEmpty() ? Lang.t("Dämonen", "Demons")
 					: Lang.t("Schaden", "Damage");
 			case REVENANT -> b.boom ? "Thermonuclear!" : Lang.t("Schaden", "Damage");
 			case SVEN -> (b.t5 ? t5PhaseText(b)
 					: b.protectedPhase ? Lang.t("Welpen (", "Pups (") + pups + Lang.t(") · geschützt ", ") · protected ") + b.protPct + " %"
 					: Lang.t("Schaden", "Damage"))
 					+ (b.frenzy > 0 ? " · Bloodfrenzy " + b.frenzy : "");
-			case TARANTULA -> eggEntities.size() + eggBlocks.size() > 0 ? Lang.t("Eier (", "Eggs (") + (eggEntities.size() + eggBlocks.size()) + ")" : Lang.t("Schaden", "Damage");
+			case TARANTULA -> eggEntities.size() + eggBlocks.size() > 0 ? Lang.t("Eier zerstören", "Kill eggs") : Lang.t("Schaden", "Damage");
 			case VAMPIRE -> b.stack.toUpperCase(Locale.ROOT).contains("TWINCLAWS") ? "Twinclaws" : Lang.t("Schaden", "Damage");
 		};
 	}
@@ -1051,6 +1399,45 @@ public final class BossHelper {
 		return out;
 	}
 
+
+	/** Markierungen (Umriss/Einfärben, siehe {@link EntityMarker}): eigener Boss grün, beim Sven T5 richtiger Chief grün, andere rot. */
+	public static void updateMarks(Minecraft mc) {
+		Map<Integer, Integer> marks = new HashMap<>();
+		if (mc.level != null && mc.player != null) {
+			if (on(SlayerOptions.BH_HIGHLIGHT)) {
+				for (Boss b : bosses.values()) {
+					if (!b.relevant || b.mobId < 0 || !isOwn(b) || (b.demon && b.curHp == 0)) continue;
+					Entity mob = mc.level.getEntity(b.mobId);
+					if (mob == null) continue;
+					// Unsichtbare Treffer-Mobs nicht markieren (sonst erscheint z. B. beim Tarantula T5 eine "dritte Spinne")
+					if (b.type != Type.TARANTULA || !mob.isInvisible()) marks.put(b.mobId, EntityMarker.GREEN);
+					// Reiter und Reittier gehören dazu
+					Entity root = mob.getRootVehicle();
+					if (!(root instanceof ArmorStand) && !root.isInvisible()) marks.put(root.getId(), EntityMarker.GREEN);
+					for (Entity p : root.getIndirectPassengers()) {
+						if (!(p instanceof ArmorStand) && !(p instanceof Player) && !p.isInvisible()) marks.put(p.getId(), EntityMarker.GREEN);
+					}
+					for (int id : b.companions) marks.put(id, EntityMarker.GREEN);
+				}
+			}
+			if (possessedTarget >= 0 && on(SlayerOptions.SVEN_POSSESSED)) {
+				for (Map.Entry<Integer, Integer> e : extraTargets.entrySet()) {
+					if (e.getValue() == C_BAD) marks.put(e.getKey(), EntityMarker.RED);
+				}
+				marks.put(possessedTarget, EntityMarker.GREEN);
+			}
+		}
+		EntityMarker.setBossMarks(marks);
+		Map<Integer, Integer> hide = new HashMap<>();
+		int hideMode = SlayerConfig.choice(SlayerOptions.SVEN_HIDE_OTHERS);
+		// Den ganzen Kampf über alle Chiefs ausblenden, außer dem, in dem der Boss gerade steckt
+		if (hideMode > 0 && on(SlayerOptions.SVEN_POSSESSED)) {
+			for (int id : ownT5Chiefs) {
+				if (id != possessedTarget) hide.put(id, hideMode);
+			}
+		}
+		EntityMarker.setHidden(hide);
+	}
 	// ------------------------------------------------------------------ Zeichnen in der Welt
 
 	/** Wird nach dem Sammeln der Welt-Daten jedes Frames aufgerufen. */
@@ -1064,10 +1451,6 @@ public final class BossHelper {
 				Entity mob = mc.level.getEntity(b.mobId);
 				if (mob == null) continue;
 				AABB box = lerpBox(mob, partial);
-				if (isOwn(b) && on(SlayerOptions.BH_HIGHLIGHT)) {
-					Gizmos.cuboid(box, GizmoStyle.fill(0x3022D3EE)).setAlwaysOnTop();
-					Gizmos.cuboid(box, GizmoStyle.stroke(C_HIGHLIGHT, 1.5f)).setAlwaysOnTop();
-				}
 				if (on(SlayerOptions.BH_HITBOX)) Gizmos.cuboid(box, GizmoStyle.stroke(C_HITBOX, 2.5f));
 			}
 			if (on(SlayerOptions.BH_HITBOX)) {
@@ -1077,18 +1460,17 @@ public final class BossHelper {
 				}
 			}
 			if (possessedTarget >= 0 && on(SlayerOptions.SVEN_POSSESSED)) {
-				if (!on(SlayerOptions.BH_HITBOX)) {
-					for (Map.Entry<Integer, Integer> e : extraTargets.entrySet()) {
-						Entity w = e.getValue() == C_BAD ? mc.level.getEntity(e.getKey()) : null;
-						if (w != null) Gizmos.cuboid(lerpBox(w, partial), GizmoStyle.stroke(C_BAD, 2f)).setAlwaysOnTop();
-					}
-				}
 				Entity t = mc.level.getEntity(possessedTarget);
 				if (t != null) {
 					AABB box = lerpBox(t, partial).inflate(0.1);
-					Gizmos.cuboid(box, GizmoStyle.strokeAndFill(C_GOOD, 4f, 0x554ADE80)).setAlwaysOnTop();
 					Gizmos.billboardText(Lang.t("TÖTEN", "KILL"), box.getCenter().add(0, 1.4, 0),
 							TextGizmo.Style.forColorAndCentered(C_GOOD).withScale(1.4f)).setAlwaysOnTop();
+					if (on(SlayerOptions.SVEN_TRACER)) {
+						// Linie von kurz vor deinen Augen (sonst sieht man nur einen Punkt) zur Mitte des richtigen Chiefs
+						Vec3 eye = mc.player.getEyePosition(partial);
+						Vec3 start = eye.add(mc.player.getViewVector(partial).scale(0.6));
+						Gizmos.line(start, box.getCenter(), C_GOOD, 3f).setAlwaysOnTop();
+					}
 				}
 			}
 			if (on(SlayerOptions.EMAN_BEACON)) {
@@ -1169,7 +1551,8 @@ public final class BossHelper {
 		if (name.contains("Tarantula Broodfather") || name.contains("Conjoined Brood")) return Type.TARANTULA;
 		if (name.contains("Sven Packmaster") || name.contains("Packmaster Soul")) return Type.SVEN;
 		if (name.contains("Voidgloom Seraph")) return Type.VOIDGLOOM;
-		if (name.contains("Inferno Demonlord")) return Type.INFERNO;
+		String up = name.toUpperCase(Locale.ROOT);
+		if (name.contains("Inferno Demonlord") || up.contains("QUAZII") || up.contains("TYPHOEUS")) return Type.INFERNO;
 		if (name.contains("Bloodfiend")) return Type.VAMPIRE;
 		return null;
 	}
@@ -1224,7 +1607,8 @@ public final class BossHelper {
 	private static void dump(Minecraft mc, Boss b, Entity center) {
 		Entity mob = b.mobId >= 0 ? mc.level.getEntity(b.mobId) : null;
 		debug(b.type.display + " von " + b.owner + ": Mob " + (mob != null ? mob.getClass().getSimpleName()
-				+ (mob.isPassenger() ? " (reitet " + mob.getVehicle().getClass().getSimpleName() + ")" : "") : "nicht gefunden")
+				+ (mob.isPassenger() ? " (reitet " + mob.getVehicle().getClass().getSimpleName() + ")" : "")
+				+ (mob.isInvisible() ? " (unsichtbar)" : "") : "nicht gefunden")
 				+ ", Leben " + b.curHp + "/" + b.maxHp + ", Stapel: " + b.stack);
 		List<String> near = new ArrayList<>();
 		for (Entity e : mc.level.getEntities(center, center.getBoundingBox().inflate(12, 6, 12))) {
@@ -1239,6 +1623,7 @@ public final class BossHelper {
 			}
 			if (e instanceof FallingBlockEntity f) s.append(" Block=").append(f.getBlockState().getBlock().getName().getString());
 			if (e.isPassenger()) s.append(" reitet");
+			if (e.isInvisible() && !(e instanceof ArmorStand)) s.append(" unsichtbar");
 			s.append(" ").append(Math.round(e.distanceTo(center))).append("m");
 			near.add(s.toString());
 			if (near.size() >= 30) break;

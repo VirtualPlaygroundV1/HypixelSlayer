@@ -55,6 +55,7 @@ public class HypixelSlayerClient implements ClientModInitializer {
 		SlayerProfitTracker.load();
 		RngMeter.load();
 		KillStats.load();
+		io.github.virtualplaygroundv1.hypixelslayer.client.slayer.TimeAnalysis.load();
 		CocoonStats.load();
 		LuckStats.load();
 		SlayerLevels.load();
@@ -66,6 +67,7 @@ public class HypixelSlayerClient implements ClientModInitializer {
 		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) ->
 				io.github.virtualplaygroundv1.hypixelslayer.client.profit.SellAssistant.appendTooltip(stack, lines));
 		SkyblockItems.start();
+		io.github.virtualplaygroundv1.hypixelslayer.client.slayer.MayorInfo.start();
 		// Server verlassen oder Spiel beenden: Session beenden und in der Profit-Historie speichern
 		// (kommt im Netzwerk-Thread an → im Spiel-Thread ausführen)
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(SlayerProfitTracker::onDisconnect));
@@ -128,7 +130,7 @@ public class HypixelSlayerClient implements ClientModInitializer {
 						}))
 						.then(ClientCommands.literal("profit")
 								.executes(ctx -> {
-									pendingScreen = () -> new SlayerSettingsScreen(new SlayerHomeScreen(), "Profit-Tracker");
+									pendingScreen = () -> new SlayerSettingsScreen(new SlayerHomeScreen(), "Profit");
 									return 1;
 								})
 								.then(ClientCommands.literal("reset")
@@ -164,6 +166,7 @@ public class HypixelSlayerClient implements ClientModInitializer {
 
 		// Chat-Nachrichten vom Server (Hypixel) auswerten
 		ClientReceiveMessageEvents.GAME.register(SlayerTracker::onChat);
+		ClientReceiveMessageEvents.GAME.register(io.github.virtualplaygroundv1.hypixelslayer.client.slayer.BuffTracker::onChat);
 		ClientReceiveMessageEvents.GAME.register(SlayerProfitTracker::routeChat);
 
 		// Profit-Tracker im Inventar: darüber zeichnen und bedienbar machen
@@ -183,6 +186,9 @@ public class HypixelSlayerClient implements ClientModInitializer {
 		KeyMapping.Category keyCategory = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("hypixelslayer", "main"));
 		KeyMapping openMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hypixelslayer.open_menu",
 				InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), keyCategory));
+
+		// Geräusche stummgeschalteter Bosse und Mini-Bosse (Sounds → Boss-Geräusche)
+		ClientTickEvents.END_CLIENT_TICK.register(client -> io.github.virtualplaygroundv1.hypixelslayer.client.slayer.MobSoundMuter.tick());
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (openMenuKey.consumeClick()) {
@@ -206,6 +212,12 @@ public class HypixelSlayerClient implements ClientModInitializer {
 				io.github.virtualplaygroundv1.hypixelslayer.client.carry.CarryManager.tick(client);
 			}
 			io.github.virtualplaygroundv1.hypixelslayer.client.bosshelp.BossHelper.tick(client);
+			io.github.virtualplaygroundv1.hypixelslayer.client.bosshelp.BossHelper.updateMarks(client);
+			io.github.virtualplaygroundv1.hypixelslayer.client.slayer.TimeAnalysis.tick();
+			io.github.virtualplaygroundv1.hypixelslayer.client.bosshelp.EntityMarker.tick();
+			io.github.virtualplaygroundv1.hypixelslayer.client.slayer.BuffTracker.tick();
+			io.github.virtualplaygroundv1.hypixelslayer.client.slayer.MayorInfo.tick();
+			io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SessionGoals.tick();
 			SlayerProfitTracker.tick();
 		});
 	}

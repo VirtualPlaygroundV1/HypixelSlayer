@@ -45,7 +45,6 @@ public final class SlayerHud {
 	private static final int BORDER = 0xB03A4352;
 	private static final int BAR_TRACK = 0xC01A202A;
 	private static final int LABEL = 0xFF9AA4B2;
-	private static final int VALUE = 0xFFF0F3F6;
 	private static final int AMBER = 0xFFFFB547;
 	private static final int RED = 0xFFFF4D5E;
 	private static final int GREEN = 0xFF4ADE80;
@@ -56,8 +55,9 @@ public final class SlayerHud {
 		TIMER("timer", "Boss-Timer", SlayerOptions.BOSS_TIMER),
 		PROFIT("profit", "Profit-Tracker", SlayerOptions.PROFIT_ENABLED),
 		RNG("rng", "RNG-Meter", SlayerOptions.RNG_HUD),
-		CARRY("carry", "Carries", SlayerOptions.CARRY_HUD),
-		BOSS("boss", "Boss-Hilfe", SlayerOptions.BH_PHASE_HUD);
+		CARRY("carry", "Carrys", SlayerOptions.CARRY_HUD),
+		BOSS("boss", "Boss-Hilfe", SlayerOptions.BH_PHASE_HUD),
+		GOALS("goals", "Session-Ziele", SlayerOptions.GOALS_HUD);
 
 		public final String id;
 		public final String displayName;
@@ -134,11 +134,14 @@ public final class SlayerHud {
 		outlineRounded(g, w, h, BORDER);
 	}
 
-	/** Profit-Tracker: sichtbar, wenn SkyHanni ihn zeigen würde (aktiviert und im Slayer-Gebiet). */
+	/** Profit-Tracker: Einstellung "Tracker anzeigen" (0 = immer, 1 = nur im Inventar, 2 = nur im Slayer-Gebiet). */
 	private static boolean profitVisible(boolean preview, boolean inventory) {
 		if (preview) return true;
-		if (!SlayerProfitTracker.shouldShowDisplay()) return false;
-		return inventory || !SlayerConfig.get(SlayerOptions.PROFIT_HIDE_OUTSIDE_INVENTORY);
+		return switch (SlayerConfig.choice(SlayerOptions.PROFIT_SHOW_WHERE)) {
+			case 0 -> SlayerProfitTracker.hasCategory();
+			case 1 -> inventory && SlayerProfitTracker.hasCategory();
+			default -> SlayerProfitTracker.shouldShowDisplay();
+		};
 	}
 
 	private static int[] size(Element e, Font font, boolean preview, boolean inventory) {
@@ -203,6 +206,10 @@ public final class SlayerHud {
 			// Standard: rechts, etwas über der Bildschirmmitte
 			x = screenW - w - MARGIN;
 			y = screenH * 2 / 5;
+		} else if (e == Element.GOALS) {
+			// Standard: rechts, im unteren Viertel
+			x = screenW - w - MARGIN;
+			y = screenH * 3 / 4;
 		} else if (e == Element.RNG) {
 			// Standard: oben rechts, unter den Effekt-Symbolen
 			x = screenW - w - MARGIN;
@@ -238,9 +245,34 @@ public final class SlayerHud {
 			case RNG -> preview ? rngRowsPreview() : rngRows();
 			case CARRY -> preview ? carryRowsPreview() : carryRows();
 			case BOSS -> bossRows(preview);
+			case GOALS -> goalRows(preview);
 		};
 	}
 
+
+	// ------------------------------------------------------------------ Session-Ziele
+
+	private static List<Row> goalRows(boolean preview) {
+		List<Row> rows = new ArrayList<>();
+		if (preview) {
+			rows.add(Row.title(Lang.t("Session-Ziele", "Session Goals") + " · " + Lang.t("Alle Slayer", "All slayers"), Ui.CYAN));
+			rows.add(Row.text(Lang.t("Bosse: ", "Bosses: "), "37 / 100 (37 %) · ~1 h 20 min", SlayerOptions.textColor()));
+			rows.add(Row.bar(0.37));
+			rows.add(Row.text("Profit: ", "18.2M / 50M (36 %) · ~1 h 45 min", SlayerOptions.textColor()));
+			rows.add(Row.bar(0.36));
+			return rows;
+		}
+		List<io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SessionGoals.Goal> goals =
+				io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SessionGoals.goals();
+		if (goals.isEmpty()) return rows;
+		rows.add(Row.title(Lang.t("Session-Ziele", "Session Goals") + " · "
+				+ io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SessionGoals.scopeName(), Ui.CYAN));
+		for (io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SessionGoals.Goal g : goals) {
+			rows.add(Row.text(g.label(), g.done() ? g.value() + "  ✔" : g.value(), g.done() ? GREEN : SlayerOptions.textColor()));
+			rows.add(Row.bar(Math.min(1, g.fraction())));
+		}
+		return rows;
+	}
 	// ------------------------------------------------------------------ Boss-Hilfe (Phasen-Anzeige)
 
 	private static List<Row> bossRows(boolean preview) {
@@ -249,7 +281,9 @@ public final class SlayerHud {
 				? io.github.virtualplaygroundv1.hypixelslayer.client.bosshelp.BossHelper.hudPreview()
 				: io.github.virtualplaygroundv1.hypixelslayer.client.bosshelp.BossHelper.hudLines();
 		for (io.github.virtualplaygroundv1.hypixelslayer.client.bosshelp.BossHelper.Line l : lines) {
-			rows.add(l.title() ? Row.title(l.value(), l.color()) : Row.text(l.label(), l.value(), l.color()));
+			// Normaler weißer Text bekommt die gewählte Schriftfarbe
+			int color = l.color() == 0xFFF0F3F6 ? SlayerOptions.textColor() : l.color();
+			rows.add(l.title() ? Row.title(l.value(), color) : Row.text(l.label(), l.value(), color));
 		}
 		return rows;
 	}
@@ -260,7 +294,7 @@ public final class SlayerHud {
 		List<Row> rows = new ArrayList<>();
 		List<io.github.virtualplaygroundv1.hypixelslayer.client.carry.CarryManager.Customer> list = io.github.virtualplaygroundv1.hypixelslayer.client.carry.CarryManager.customers();
 		if (list.isEmpty()) return rows;
-		rows.add(Row.title("Carries", PINK));
+		rows.add(Row.title(Lang.t("Carrys", "Carries"), PINK));
 		for (io.github.virtualplaygroundv1.hypixelslayer.client.carry.CarryManager.Customer c : list) {
 			io.github.virtualplaygroundv1.hypixelslayer.client.carry.CarryManager.Presence pr = io.github.virtualplaygroundv1.hypixelslayer.client.carry.CarryManager.presence(c.name);
 			int nameColor = switch (pr) {
@@ -273,18 +307,22 @@ public final class SlayerHud {
 				if (!orders.isEmpty()) orders.append(", ");
 				orders.append(o.done).append("/").append(o.requested).append(" ").append(io.github.virtualplaygroundv1.hypixelslayer.client.carry.CarryManager.shortCategory(o.category));
 			}
-			rows.add(Row.text(c.name + ": ", orders.toString(), c.allDone() ? GREEN : nameColor == LABEL ? VALUE : nameColor));
+			rows.add(Row.text(c.name + ": ", orders.toString(), c.allDone() ? GREEN : nameColor == LABEL ? SlayerOptions.textColor() : nameColor));
 			int payColor = c.paid >= c.totalCost() ? GREEN : c.paid >= c.doneValue() ? AMBER : RED;
-			rows.add(Row.text(Lang.t("  Bezahlt: ", "  Paid: "), Format.fixedShort(c.paid) + " / " + Format.fixedShort(c.totalCost()), payColor));
+			if (SlayerConfig.get(SlayerOptions.CARRY_HUD_PAID)) {
+				rows.add(Row.text(Lang.t("  Bezahlt: ", "  Paid: "), Format.fixedShort(c.paid) + " / " + Format.fixedShort(c.totalCost()), payColor));
+			}
 			StringBuilder info = new StringBuilder();
-			if (c.avgKill() > 0) info.append("Ø ").append(String.format(Format.locale(), "%.1f s", c.avgKill()));
-			if (c.lastBossAt > 0) {
+			if (SlayerConfig.get(SlayerOptions.CARRY_HUD_KILLS) && c.avgKill() > 0) {
+				info.append("Ø ").append(String.format(Format.locale(), "%.1f s", c.avgKill()));
+			}
+			if (SlayerConfig.get(SlayerOptions.CARRY_HUD_LAST_BOSS) && c.lastBossAt > 0) {
 				long s = (System.currentTimeMillis() - c.lastBossAt) / 1000;
 				if (!info.isEmpty()) info.append(" · ");
 				info.append(Lang.t("vor ", "")).append(String.format("%d:%02d", s / 60, s % 60)).append(Lang.t("", " ago"));
 			}
 			double rest = c.remainingSeconds();
-			if (rest > 0) {
+			if (SlayerConfig.get(SlayerOptions.CARRY_HUD_REMAINING) && rest > 0) {
 				if (!info.isEmpty()) info.append(" · ");
 				info.append(Lang.t("noch ≈ ", "≈ ")).append(io.github.virtualplaygroundv1.hypixelslayer.client.slayer.RngMeter.hoursMinutes(rest)).append(Lang.t("", " left"));
 			}
@@ -295,10 +333,14 @@ public final class SlayerHud {
 
 	private static List<Row> carryRowsPreview() {
 		List<Row> rows = new ArrayList<>();
-		rows.add(Row.title("Carries", PINK));
+		rows.add(Row.title(Lang.t("Carrys", "Carries"), PINK));
 		rows.add(Row.text("Steve: ", "7/10 Rev V", GREEN));
-		rows.add(Row.text(Lang.t("  Bezahlt: ", "  Paid: "), "10,5M / 15,0M", AMBER));
-		rows.add(Row.text("  ", Lang.t("Ø 3,4 s · vor 0:42 · noch ≈ 3m", "Ø 3.4 s · 0:42 ago · ≈ 3m left"), LABEL));
+		if (SlayerConfig.get(SlayerOptions.CARRY_HUD_PAID)) rows.add(Row.text(Lang.t("  Bezahlt: ", "  Paid: "), "10,5M / 15,0M", AMBER));
+		List<String> info = new ArrayList<>();
+		if (SlayerConfig.get(SlayerOptions.CARRY_HUD_KILLS)) info.add(Lang.t("Ø 3,4 s", "Ø 3.4 s"));
+		if (SlayerConfig.get(SlayerOptions.CARRY_HUD_LAST_BOSS)) info.add(Lang.t("vor 0:42", "0:42 ago"));
+		if (SlayerConfig.get(SlayerOptions.CARRY_HUD_REMAINING)) info.add(Lang.t("noch ≈ 3m", "≈ 3m left"));
+		if (!info.isEmpty()) rows.add(Row.text("  ", String.join(" · ", info), LABEL));
 		return rows;
 	}
 
@@ -338,13 +380,13 @@ public final class SlayerHud {
 		rows.add(Row.title("RNG: " + goal, PINK));
 		String xp = String.format(Format.locale(), "%s / %s XP (%.1f %%)", Format.fixedShort(p.stored()), Format.fixedShort(p.needed()),
 				p.fraction() * 100);
-		rows.add(Row.text(Lang.t("Fortschritt: ", "Progress: "), xp, VALUE));
+		rows.add(Row.text(Lang.t("Fortschritt: ", "Progress: "), xp, SlayerOptions.textColor()));
 		rows.add(Row.bar(p.fraction()));
 		List<String[]> lines = RngMeter.rows(p, price);
 		for (int i = 0; i < lines.size(); i++) {
 			// "Nächster Boss!" grün hervorheben
 			boolean next = i == 0 && p.bosses() == 1;
-			rows.add(Row.text(lines.get(i)[0], lines.get(i)[1], next ? GREEN : VALUE));
+			rows.add(Row.text(lines.get(i)[0], lines.get(i)[1], next ? GREEN : SlayerOptions.textColor()));
 		}
 	}
 
@@ -363,13 +405,25 @@ public final class SlayerHud {
 		if (SlayerConfig.active(SlayerOptions.HUD_STATUS) && status != HudStatus.NONE) {
 			rows.add(statusRow(status));
 		}
+		// Boss-ETA: 0 = aus, 1 = statt Prozent in der Fortschritts-Zeile, 2 = eigene Zeile
+		int etaMode = SlayerConfig.choice(SlayerOptions.HUD_ETA);
+		String eta = status != HudStatus.BOSS_ALIVE ? etaText(SlayerTracker.etaSeconds()) : null;
 		if (max > 0) {
-			if (SlayerConfig.active(SlayerOptions.HUD_PROGRESS)) rows.add(progressRow(cur, max, SlayerTracker.progressUnit()));
+			if (SlayerConfig.active(SlayerOptions.HUD_PROGRESS)) rows.add(progressRow(cur, max, SlayerTracker.progressUnit(), etaMode == 1 ? eta : null));
 			if (SlayerConfig.active(SlayerOptions.HUD_BAR)) rows.add(Row.bar(cur / max));
+		}
+		// Eigene Zeile bleibt während der Mob-Phase stehen ("–" ohne Schätzung), damit das HUD nicht springt
+		boolean mobPhase = status == HudStatus.KILL_MOBS || status == HudStatus.SPAWN_SOON;
+		if (mobPhase && (etaMode == 2 || etaMode == 1 && (max <= 0 || !SlayerConfig.active(SlayerOptions.HUD_PROGRESS)))) {
+			rows.add(Row.text("Boss in: ", eta != null ? eta : "–", AMBER));
+		}
+		if (SlayerConfig.active(SlayerOptions.HUD_MAYOR)) {
+			String mayor = io.github.virtualplaygroundv1.hypixelslayer.client.slayer.MayorInfo.hudText();
+			if (mayor != null) rows.add(Row.text("Mayor: ", mayor, GREEN));
 		}
 		if (SlayerConfig.active(SlayerOptions.HUD_LAST_KILL)) {
 			double last = SlayerTracker.lastKillSeconds();
-			rows.add(Row.text(Lang.t("Letzter Kill: ", "Last kill: "), last >= 0 ? time(last, true) : "–", VALUE));
+			rows.add(Row.text(Lang.t("Letzter Kill: ", "Last kill: "), last >= 0 ? time(last, true) : "–", SlayerOptions.textColor()));
 		}
 		if (SlayerConfig.active(SlayerOptions.HUD_BEST_KILL) && SlayerConfig.get(SlayerOptions.KILL_STATS)) {
 			KillStats.Stats s = KillStats.get(boss);
@@ -382,27 +436,38 @@ public final class SlayerHud {
 		List<Row> rows = new ArrayList<>();
 		if (SlayerConfig.active(SlayerOptions.HUD_TITLE)) rows.add(Row.title("Revenant Horror IV", bossColor("Revenant Horror IV")));
 		if (SlayerConfig.active(SlayerOptions.HUD_STATUS)) rows.add(statusRow(HudStatus.KILL_MOBS));
-		if (SlayerConfig.active(SlayerOptions.HUD_PROGRESS)) rows.add(progressRow(1840, 2400, "XP"));
+		int etaMode = SlayerConfig.choice(SlayerOptions.HUD_ETA);
+		if (SlayerConfig.active(SlayerOptions.HUD_PROGRESS)) rows.add(progressRow(1840, 2400, "XP", etaMode == 1 ? etaText(35) : null));
 		if (SlayerConfig.active(SlayerOptions.HUD_BAR)) rows.add(Row.bar(1840 / 2400.0));
-		if (SlayerConfig.active(SlayerOptions.HUD_LAST_KILL)) rows.add(Row.text(Lang.t("Letzter Kill: ", "Last kill: "), time(42.3, true), VALUE));
+		if (etaMode == 2 || etaMode == 1 && !SlayerConfig.active(SlayerOptions.HUD_PROGRESS)) rows.add(Row.text("Boss in: ", etaText(35), AMBER));
+		if (SlayerConfig.active(SlayerOptions.HUD_MAYOR)) rows.add(Row.text("Mayor: ", Lang.t("Aatrox · +25 % XP · Quests ½ Preis", "Aatrox · +25 % XP · quests ½ price"), GREEN));
+		if (SlayerConfig.active(SlayerOptions.HUD_LAST_KILL)) rows.add(Row.text(Lang.t("Letzter Kill: ", "Last kill: "), time(42.3, true), SlayerOptions.textColor()));
 		if (SlayerConfig.active(SlayerOptions.HUD_BEST_KILL)) rows.add(Row.text(Lang.t("Bestzeit: ", "Best: "), time(31.8, true), AMBER));
 		return rows;
 	}
 
 	private static Row statusRow(HudStatus status) {
 		return switch (status) {
-			case KILL_MOBS -> Row.text("Status: ", Lang.t("Mobs töten", "Kill mobs"), VALUE);
+			case KILL_MOBS -> Row.text("Status: ", Lang.t("Mobs töten", "Kill mobs"), SlayerOptions.textColor());
 			case SPAWN_SOON -> Row.text("Status: ", Lang.t("Boss bald!", "Boss soon!"), AMBER);
 			case BOSS_ALIVE -> Row.text("Status: ", Lang.t("Boss lebt", "Boss alive"), RED);
 			case CLAIM -> Row.text("Status: ", Lang.t("Quest abholen", "Claim quest"), GREEN);
-			case NONE -> Row.text("Status: ", "–", VALUE);
+			case NONE -> Row.text("Status: ", "–", SlayerOptions.textColor());
 		};
 	}
 
-	private static Row progressRow(double cur, double max, String unit) {
-		int percent = (int) Math.floor(cur / max * 100);
-		String value = String.format(Format.locale(), "%,.0f / %,.0f %s (%d %%)", cur, max, unit, percent);
-		return Row.text(Lang.t("Fortschritt: ", "Progress: "), value, VALUE);
+	/** "1.840 / 2.400 XP (77 %)", mit Boss-ETA statt Prozent: "1.840 / 2.400 XP · Boss in ~0:35". */
+	private static Row progressRow(double cur, double max, String unit, String eta) {
+		String value = eta != null
+				? String.format(Format.locale(), "%,.0f / %,.0f %s · Boss in %s", cur, max, unit, eta)
+				: String.format(Format.locale(), "%,.0f / %,.0f %s (%d %%)", cur, max, unit, (int) Math.floor(cur / max * 100));
+		return Row.text(Lang.t("Fortschritt: ", "Progress: "), value, SlayerOptions.textColor());
+	}
+
+	/** "~0:35", null = keine Schätzung. */
+	private static String etaText(double seconds) {
+		if (seconds < 0) return null;
+		return "~" + time(Math.max(1, Math.ceil(seconds)), false);
 	}
 
 	// ------------------------------------------------------------------ Boss-Timer
@@ -412,10 +477,10 @@ public final class SlayerHud {
 		boolean showQuest = SlayerConfig.active(SlayerOptions.TIMER_QUEST_TIME);
 		if (SlayerTracker.bossAlive()) {
 			double boss = SlayerTracker.bossSeconds();
-			rows.add(Row.text("Boss: ", boss >= 0 ? time(boss, false) : "–:––", VALUE));
+			rows.add(Row.text("Boss: ", boss >= 0 ? time(boss, false) : "–:––", SlayerOptions.textColor()));
 			if (showQuest) {
 				double quest = SlayerTracker.questSeconds();
-				if (quest >= 0) rows.add(Row.text("Quest: ", time(quest, false), VALUE));
+				if (quest >= 0) rows.add(Row.text("Quest: ", time(quest, false), SlayerOptions.textColor()));
 			}
 		} else if (SlayerTracker.lastKillAt() != 0 && System.nanoTime() - SlayerTracker.lastKillAt() < KILL_HOLD_NANOS) {
 			// Kurz nach dem Kill die Endzeit stehen lassen
@@ -430,8 +495,8 @@ public final class SlayerHud {
 	private static List<Row> timerRowsPreview() {
 		List<Row> rows = new ArrayList<>();
 		double elapsed = ((System.nanoTime() - previewStart) / 1e9) % 60;
-		rows.add(Row.text("Boss: ", time(elapsed, false), VALUE));
-		if (SlayerConfig.active(SlayerOptions.TIMER_QUEST_TIME)) rows.add(Row.text("Quest: ", time(49 + elapsed, false), VALUE));
+		rows.add(Row.text("Boss: ", time(elapsed, false), SlayerOptions.textColor()));
+		if (SlayerConfig.active(SlayerOptions.TIMER_QUEST_TIME)) rows.add(Row.text("Quest: ", time(49 + elapsed, false), SlayerOptions.textColor()));
 		return rows;
 	}
 

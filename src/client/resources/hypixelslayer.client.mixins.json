@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "io.github.virtualplaygroundv1.hypixelslayer.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"EntityRenderDispatcherMixin",
+		"EntityRenderStateMixin",
+		"EntityRendererMixin",
+		"LivingEntityRendererMixin",
+		"PlayerTabOverlayMixin",
+		"SoundManagerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

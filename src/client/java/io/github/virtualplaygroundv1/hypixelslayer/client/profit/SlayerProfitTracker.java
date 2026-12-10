@@ -162,6 +162,11 @@ public final class SlayerProfitTracker {
 		return isEnabled() && SlayerQuestApi.isInCorrectArea && !category.isEmpty();
 	}
 
+	/** Aktiviert und ein Slayer wird getrackt, egal in welchem Gebiet. */
+	public static boolean hasCategory() {
+		return isEnabled() && !category.isEmpty();
+	}
+
 	public static String category() {
 		return category;
 	}
@@ -216,6 +221,7 @@ public final class SlayerProfitTracker {
 		if (t == null) return;
 		fn.accept(t);
 		fn.accept(s);
+		io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SessionGoals.track(category, fn);
 		sessionStarts.putIfAbsent(category, System.currentTimeMillis());
 		startSessionUptime();
 		dirty = true;
@@ -287,6 +293,7 @@ public final class SlayerProfitTracker {
 		if (t == null) return;
 		t.stopwatch().start(true);
 		s.stopwatch().start(true);
+		io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SessionGoals.startUptime(category);
 	}
 
 	public static void pauseSessionUptime() {
@@ -294,6 +301,7 @@ public final class SlayerProfitTracker {
 		if (t == null) return;
 		t.stopwatch().pause();
 		s.stopwatch().pause();
+		io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SessionGoals.pauseUptime(category);
 		dirty = true;
 	}
 
@@ -474,6 +482,7 @@ public final class SlayerProfitTracker {
 		if (t == null) return;
 		fn.accept(t);
 		fn.accept(s);
+		io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SessionGoals.track(category, fn);
 		dirty = true;
 	}
 

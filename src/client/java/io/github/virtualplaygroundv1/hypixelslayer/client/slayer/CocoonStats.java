@@ -32,6 +32,8 @@ public final class CocoonStats {
 		/** Mob-Phasen normaler Quests (Quest-Start bis Boss-Spawn) in Sekunden, für die gesparte Zeit. */
 		public double mobPhaseSum = 0;
 		public long mobPhaseCount = 0;
+		/** Die letzten Mob-Phasen (für die Boss-ETA), älteste zuerst. */
+		public java.util.List<Double> recentMobPhases = new java.util.ArrayList<>();
 		/** Cocoons, deren Ersparnis noch nicht bewertet werden konnte (Spawn-Kosten noch unbekannt). */
 		public long unpricedCocoons = 0;
 
@@ -76,6 +78,9 @@ public final class CocoonStats {
 		Stats s = stats.computeIfAbsent(category, k -> new Stats());
 		s.mobPhaseSum += seconds;
 		s.mobPhaseCount++;
+		if (s.recentMobPhases == null) s.recentMobPhases = new java.util.ArrayList<>();
+		s.recentMobPhases.add(Math.round(seconds * 100) / 100.0);
+		while (s.recentMobPhases.size() > 10) s.recentMobPhases.removeFirst();
 		save();
 	}
 

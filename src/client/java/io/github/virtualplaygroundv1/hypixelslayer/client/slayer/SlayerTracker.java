@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -90,6 +91,50 @@ public final class SlayerTracker {
 	public static double progressMax() { return progressMax; }
 	public static String progressUnit() { return progressUnit; }
 	public static double spawnSoonThreshold() { return SPAWN_SOON_THRESHOLD; }
+
+	/**
+	 * Geschätzte Sekunden bis zum Boss-Spawn, -1 = unbekannt.
+	 * Mischung aus zwei Schätzungen: wie lange deine letzten Quests dieser Stufe gedauert haben (zählt am Anfang)
+	 * und wie schnell der Fortschritt dieser Quest wächst (zählt mit steigendem Fortschritt immer mehr).
+	 */
+	public static double etaSeconds() {
+		if (state != State.QUEST || questStartTime <= 0 || cocoonQuest) return -1;
+		long now = System.nanoTime();
+		double elapsed = (now - questStartTime) / (double) SECOND;
+		double expected = expectedMobPhase();
+		// Schon länger als sonst: dann zählt nur noch der Fortschritt (sonst stünde dort ewig ~0:01)
+		double fromHistory = expected > elapsed ? expected - elapsed : -1;
+		double p = progressMax > 0 && now >= sidebarIgnoreUntil ? Math.min(1, progressCur / progressMax) : -1;
+		double fromProgress = p >= 0.05 && elapsed >= 2 ? elapsed * (1 - p) / p : -1;
+		if (fromHistory >= 0 && fromProgress >= 0) return (1 - p) * fromHistory + p * fromProgress;
+		return fromHistory >= 0 ? fromHistory : fromProgress;
+	}
+
+	/** Typische Dauer der Mob-Phase dieser Boss-Stufe: Median der letzten 10 Quests (gespeichert), sonst der Durchschnitt. */
+	private static double expectedMobPhase() {
+		if (bossName == null) return -1;
+		CocoonStats.Stats s = CocoonStats.get(bossName);
+		if (s == null) return -1;
+		if (s.recentMobPhases != null && !s.recentMobPhases.isEmpty()) {
+			List<Double> sorted = new ArrayList<>(s.recentMobPhases);
+			java.util.Collections.sort(sorted);
+			return sorted.get(sorted.size() / 2);
+		}
+		return s.averageMobPhase();
+	}
+
+	private static long etaCheckAt = 0;
+	private static double etaCheckPredicted = -1;
+
+	/** Debug: Schätzung bei 50 % Fortschritt merken, beim Spawn mit der echten Zeit vergleichen. */
+	private static void checkEta(long now) {
+		if (etaCheckAt != 0 || progressMax <= 0 || progressCur / progressMax < 0.5) return;
+		double eta = etaSeconds();
+		if (eta >= 0) {
+			etaCheckAt = now;
+			etaCheckPredicted = eta;
+		}
+	}
 	public static double lastKillSeconds() { return lastKillSeconds; }
 	public static double lastQuestSeconds() { return lastQuestSeconds; }
 	public static long lastKillAt() { return lastKillAt; }
@@ -170,9 +215,12 @@ public final class SlayerTracker {
 		spawnTime = 0;
 		progressWhileAliveTicks = 0;
 		questStartTime = System.nanoTime();
+		etaCheckAt = 0;
 		sidebarIgnoreUntil = questStartTime + SIDEBAR_STALE;
 		// Kurz nach einem Cocoon startet die Quest direkt mit dem geschlüpften Boss
 		cocoonQuest = lastCocoonTime != 0 && questStartTime - lastCocoonTime < 30 * SECOND;
+		// Nur die erste Quest nach dem Cocoon startet mit dem Boss, die danach wieder normal
+		lastCocoonTime = 0;
 		progressCur = progressMax = -1;
 		if (SlayerConfig.get(SlayerOptions.CHAT_QUEST_START)) {
 			chat(Component.literal(Lang.t("Slayer-Quest gestartet. Viel Erfolg!", "Slayer quest started. Good luck!")).withStyle(ChatFormatting.GRAY));
@@ -186,7 +234,8 @@ public final class SlayerTracker {
 					(bossName != null ? bossName : "The boss") + " is spawning soon!")).withStyle(ChatFormatting.YELLOW));
 		}
 		if (SlayerConfig.get(SlayerOptions.TITLE_SPAWN_SOON)) {
-			AlertHud.show(Lang.t("Boss spawnt gleich!", "Boss spawning soon!"), bossName, AlertHud.COLOR_SPAWN_SOON);
+			AlertHud.show(Lang.t("Boss spawnt gleich!", "Boss spawning soon!"), bossName,
+					SlayerOptions.alertColor(SlayerOptions.TITLE_SPAWN_SOON_COLOR, AlertHud.COLOR_SPAWN_SOON));
 		}
 		if (SlayerConfig.get(SlayerOptions.SOUND_SPAWN_SOON)) sound(true, 1.0f);
 	}
@@ -197,10 +246,17 @@ public final class SlayerTracker {
 	 */
 	private static void onBossSpawned(long now, boolean fromSidebar) {
 		state = State.BOSS_ALIVE;
+		TimeAnalysis.start(bossName);
 		spawnSoonShown = true;
 		progressWhileAliveTicks = 0;
 		bossStandId = -1;
 		sidebarSlayAt = fromSidebar ? now : 0;
+		if (etaCheckAt > 0 && debug()) {
+			double real = (now - etaCheckAt) / (double) SECOND;
+			HypixelSlayer.LOGGER.info(String.format(Locale.GERMAN, "[ETA] Schätzung bei 50 %%: %.1f s, tatsächlich %.1f s (Abweichung %+.1f s)",
+					etaCheckPredicted, real, etaCheckPredicted - real));
+		}
+		etaCheckAt = 0;
 		spawnTime = fromSidebar ? now - SECOND / 2 : now - SPAWN_ANIMATION;
 		// Nach einem Cocoon (Primordial Belt) startet die nächste Quest direkt mit dem Boss, ohne "SLAYER BOSS! spawned"-Nachricht.
 		// Die Seitenleiste wird direkt nach dem Quest-Start kurz ignoriert, also ab dem Quest-Start messen.
@@ -210,7 +266,11 @@ public final class SlayerTracker {
 			if (debug()) HypixelSlayer.LOGGER.info("[Kill-Zeit] Boss aus Cocoon: Start = Quest-Start");
 		} else if (!cocoonQuest && questStartTime > 0 && spawnTime > questStartTime) {
 			// Dauer der Mob-Phase (für die gesparte Zeit in der Cocoon-Bilanz)
-			CocoonStats.onMobPhase(bossName, (spawnTime - questStartTime) / (double) SECOND);
+			double phase = (spawnTime - questStartTime) / (double) SECOND;
+			if (debug()) {
+				HypixelSlayer.LOGGER.info(String.format(Locale.GERMAN, "[ETA] Mob-Phase %.1f s (erwartet %.1f s)", phase, expectedMobPhase()));
+			}
+			CocoonStats.onMobPhase(bossName, phase);
 		}
 		if (debug()) HypixelSlayer.LOGGER.info("[Kill-Zeit] Boss-Spawn erkannt ({})", fromSidebar ? "Seitenleiste" : "Chat");
 
@@ -219,7 +279,7 @@ public final class SlayerTracker {
 			chat(Component.literal(name + Lang.t(" ist gespawnt!", " spawned!")).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
 		}
 		if (SlayerConfig.get(SlayerOptions.TITLE_SPAWN)) {
-			AlertHud.show(Lang.t("Boss gespawnt!", "Boss spawned!"), bossName, AlertHud.COLOR_SPAWN);
+			AlertHud.show(Lang.t("Boss gespawnt!", "Boss spawned!"), bossName, SlayerOptions.alertColor(SlayerOptions.TITLE_SPAWN_COLOR, AlertHud.COLOR_SPAWN));
 		}
 		if (SlayerConfig.get(SlayerOptions.SOUND_SPAWN)) sound(true, 1.6f);
 	}
@@ -257,13 +317,21 @@ public final class SlayerTracker {
 				msg.append(Component.literal(" in " + seconds(seconds)).withStyle(ChatFormatting.WHITE));
 			}
 			msg.append(Component.literal("!").withStyle(ChatFormatting.GREEN));
-			if (stats != null && SlayerConfig.active(SlayerOptions.KILL_CHAT_COMPARE) && stats.previousBest() > 0) {
-				msg.append(Component.literal("  (PB " + seconds(stats.stats().best) + " · Ø " + seconds(stats.stats().recentAverage()) + ")")
-						.withStyle(ChatFormatting.GRAY));
+			// Vergleich: 0 = aus, 1 = Bestzeit, 2 = Durchschnitt, 3 = beides
+			int compare = SlayerConfig.choice(SlayerOptions.KILL_CHAT_COMPARE);
+			if (stats != null && compare > 0 && SlayerOptions.KILL_CHAT_COMPARE.parentEnabled() && stats.previousBest() > 0) {
+				String text = switch (compare) {
+					case 1 -> "PB " + seconds(stats.stats().best);
+					case 2 -> "Ø " + seconds(stats.stats().recentAverage());
+					default -> "PB " + seconds(stats.stats().best) + " · Ø " + seconds(stats.stats().recentAverage());
+				};
+				msg.append(Component.literal("  (" + text + ")").withStyle(ChatFormatting.GRAY));
 			}
 			chat(msg);
 		}
 		if (stats != null && stats.personalBest()) onPersonalBest(seconds, stats.previousBest(), cocooned);
+		// Zeitanalyse: Aufteilung des Kampfs speichern (und je nach Einstellung im Chat zeigen)
+		TimeAnalysis.finish(bossName, seconds);
 		if (!cocooned && !(stats != null && stats.personalBest() && SlayerConfig.active(SlayerOptions.KILL_PB_TITLE))
 				&& SlayerConfig.get(SlayerOptions.TITLE_KILL)) {
 			String sub = bossName != null ? bossName : "";
@@ -271,8 +339,11 @@ public final class SlayerTracker {
 				String time = String.format(Lang.german() ? Locale.GERMAN : Locale.US, "%.1f s", seconds);
 				sub = sub.isEmpty() ? time : sub + "  ·  " + time;
 			}
-			AlertHud.show(Lang.t("Boss besiegt!", "Boss killed!"), sub, AlertHud.COLOR_KILL);
+			AlertHud.show(Lang.t("Boss besiegt!", "Boss killed!"), sub, SlayerOptions.alertColor(SlayerOptions.TITLE_KILL_COLOR, AlertHud.COLOR_KILL));
 		}
+		// Bei einer neuen Bestzeit mit eigenem Ton und nach einem Cocoon keinen zweiten Ton
+		boolean pbSound = stats != null && stats.personalBest() && SlayerConfig.active(SlayerOptions.KILL_PB_SOUND);
+		if (!cocooned && !pbSound && SlayerConfig.get(SlayerOptions.SOUND_KILL)) sound(true, 2.0f);
 		reset();
 	}
 
@@ -287,7 +358,7 @@ public final class SlayerTracker {
 		// Bei einem Cocoon steht dort schon die Cocoon-Meldung
 		if (!cocooned && SlayerConfig.active(SlayerOptions.KILL_PB_TITLE)) {
 			AlertHud.showImportant(Lang.t("Neue Bestzeit!", "New personal best!"), bossName + "  ·  " + seconds(seconds) + "  (" + diff + ")",
-					AlertHud.COLOR_SPAWN_SOON);
+					SlayerOptions.alertColor(SlayerOptions.KILL_PB_TITLE_COLOR, AlertHud.COLOR_SPAWN_SOON));
 		}
 		if (SlayerConfig.active(SlayerOptions.KILL_PB_SOUND)) {
 			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.0f));
@@ -303,6 +374,8 @@ public final class SlayerTracker {
 		lastCocoonTime = now;
 		pendingMobCocoonTicks = -1; // Die allgemeine "CAUGHT!"-Meldung gehörte zum Boss
 		long saved = CocoonStats.onCocoon(bossName);
+		// Die Cocoon-Bilanz zählt immer, gemeldet wird nur mit "Slayer-Bosse"
+		if (!SlayerConfig.get(SlayerOptions.COCOON_BOSSES)) return;
 		if (SlayerConfig.get(SlayerOptions.CHAT_COCOON)) {
 			MutableComponent msg = Component.literal((bossName != null ? bossName : Lang.t("Dein Slayer-Boss", "Your slayer boss")) + " cocooned! ")
 					.withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
@@ -317,18 +390,21 @@ public final class SlayerTracker {
 			chat(msg);
 		}
 		if (SlayerConfig.get(SlayerOptions.TITLE_COCOON)) {
-			AlertHud.show("Boss cocooned!", bossName != null ? bossName : "Primordial Belt", AlertHud.COLOR_COCOON);
+			AlertHud.show("Boss cocooned!", bossName != null ? bossName : "Primordial Belt", SlayerOptions.alertColor(SlayerOptions.TITLE_COCOON_COLOR, AlertHud.COLOR_COCOON));
 		}
 		if (SlayerConfig.get(SlayerOptions.SOUND_COCOON)) sound(false, 1.2f);
 	}
 
 	private static void onMobCocooned(String name) {
-		if (!SlayerConfig.get(SlayerOptions.COCOON_MOBS)) return;
+		// Slayer-Mini-Boss oder normaler Mob: jeweils eigene Einstellung
+		boolean mini = SlayerMobs.miniboss(name) != null;
+		if (!SlayerConfig.get(mini ? SlayerOptions.COCOON_MINIBOSSES : SlayerOptions.COCOON_MOBS)) return;
 		if (SlayerConfig.get(SlayerOptions.CHAT_COCOON)) {
 			chat(Component.literal(name + " cocooned!").withStyle(ChatFormatting.LIGHT_PURPLE));
 		}
 		if (SlayerConfig.get(SlayerOptions.TITLE_COCOON)) {
-			AlertHud.show("Mob cocooned!", name, AlertHud.COLOR_COCOON);
+			AlertHud.show(mini ? "Miniboss cocooned!" : "Mob cocooned!", name,
+					SlayerOptions.alertColor(SlayerOptions.TITLE_COCOON_COLOR, AlertHud.COLOR_COCOON));
 		}
 		if (SlayerConfig.get(SlayerOptions.SOUND_COCOON)) sound(false, 1.4f);
 	}
@@ -341,6 +417,7 @@ public final class SlayerTracker {
 	}
 
 	private static void reset() {
+		TimeAnalysis.abort();
 		state = State.IDLE;
 		spawnSoonShown = false;
 		spawnTime = 0;
@@ -409,6 +486,7 @@ public final class SlayerTracker {
 		bossSlainVisible = bossSlain;
 		if (progress < 0) progressCur = progressMax = -1;
 		if (now < sidebarIgnoreUntil) return; // Seitenleiste noch veraltet
+		if (state == State.QUEST && progress >= 0) checkEta(now);
 
 		switch (state) {
 			case IDLE -> {

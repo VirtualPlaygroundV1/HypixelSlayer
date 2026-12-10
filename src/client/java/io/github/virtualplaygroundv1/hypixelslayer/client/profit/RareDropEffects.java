@@ -55,6 +55,8 @@ public final class RareDropEffects {
 		ITEMS.put("Plasma Nucleus", "PLASMA_NUCLEUS");
 		// Voidgloom Seraph
 		ITEMS.put("Judgement Core", "JUDGEMENT_CORE");
+		// Chat "CRAZY RARE DROP! (End Stone Idol)", Item-ID laut Profit-Tracker ENDSTONE_IDOL (gemessen 2026-12-10)
+		ITEMS.put("End Stone Idol", "ENDSTONE_IDOL");
 		// Inferno Demonlord
 		ITEMS.put("High Class Archfiend Dice", "HIGH_CLASS_ARCHFIEND_DICE");
 	}
@@ -124,7 +126,7 @@ public final class RareDropEffects {
 							.withStyle(s -> s.withBold(false).withColor(ChatFormatting.GOLD))));
 		}
 		if (SlayerConfig.active(SlayerOptions.RARE_DROP_TITLE)) {
-			AlertHud.showImportant(name, value, AlertHud.COLOR_COCOON);
+			AlertHud.showImportant(name, value, SlayerOptions.alertColor(SlayerOptions.RARE_DROP_COLOR, AlertHud.COLOR_COCOON));
 		}
 		if (SlayerConfig.active(SlayerOptions.RARE_DROP_SOUND)) {
 			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f));

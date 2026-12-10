@@ -754,7 +754,7 @@ public final class CarryManager {
 							.append(Component.literal(Lang.t(c.name + " hat " + spawned + " gespawnt, bestellt ist " + sameType.category + ". Zählt nicht.",
 									c.name + " spawned " + spawned + ", ordered is " + sameType.category + ". Not counted."))
 									.withStyle(s -> s.withBold(false).withColor(ChatFormatting.YELLOW))));
-					AlertHud.showImportant(Lang.t("Falsches Tier!", "Wrong tier!"), c.name + ": " + spawned, AlertHud.COLOR_SPAWN);
+					AlertHud.showImportant(Lang.t("Falsches Tier!", "Wrong tier!"), c.name + ": " + spawned, SlayerOptions.alertColor(SlayerOptions.CARRY_WRONG_TIER_COLOR, AlertHud.COLOR_SPAWN));
 				}
 			}
 			return;
@@ -781,7 +781,7 @@ public final class CarryManager {
 					.append(Component.literal(c.name + " · " + match.requested + "x " + match.category
 							+ (c.open() > 0 ? Lang.t(" · noch offen: ", " · still open: ") + Format.fixedShort(c.open()) : Lang.t(" · bezahlt", " · paid")))
 							.withStyle(s -> s.withBold(false).withColor(ChatFormatting.WHITE))));
-			AlertHud.showImportant(Lang.t("Carry fertig!", "Carry done!"), c.name + " · " + match.requested + "x " + match.category, AlertHud.COLOR_KILL);
+			AlertHud.showImportant(Lang.t("Carry fertig!", "Carry done!"), c.name + " · " + match.requested + "x " + match.category, SlayerOptions.alertColor(SlayerOptions.CARRY_DONE_COLOR, AlertHud.COLOR_KILL));
 			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2f));
 		}
 		checkPayment(c);
@@ -868,10 +868,14 @@ public final class CarryManager {
 			try {
 				long amount = Math.round(PurseApi.parse(coins.group("coins")));
 				addPayment(c, amount, true);
-				SlayerTracker.chat(Component.literal(Lang.t("Zahlung erhalten: ", "Payment received: ")).withStyle(ChatFormatting.GREEN)
-						.append(Component.literal(c.name + " +" + Format.fixedShort(amount)
-								+ (c.open() > 0 ? Lang.t(" · noch offen: ", " · still open: ") + Format.fixedShort(c.open()) : Lang.t(" · alles bezahlt", " · fully paid")))
-								.withStyle(ChatFormatting.WHITE)));
+				String rest = c.open() > 0 ? Lang.t(" · noch offen: ", " · still open: ") + Format.fixedShort(c.open()) : Lang.t(" · alles bezahlt", " · fully paid");
+				if (SlayerOptions.showChat(SlayerOptions.CARRY_PAYMENT_ALERT)) {
+					SlayerTracker.chat(Component.literal(Lang.t("Zahlung erhalten: ", "Payment received: ")).withStyle(ChatFormatting.GREEN)
+							.append(Component.literal(c.name + " +" + Format.fixedShort(amount) + rest).withStyle(ChatFormatting.WHITE)));
+				}
+				if (SlayerOptions.showPopup(SlayerOptions.CARRY_PAYMENT_ALERT)) {
+					AlertHud.show(Lang.t("Zahlung erhalten!", "Payment received!"), c.name + " +" + Format.fixedShort(amount) + rest, SlayerOptions.alertColor(SlayerOptions.CARRY_PAYMENT_COLOR, AlertHud.COLOR_KILL));
+				}
 			} catch (NumberFormatException ignored) {}
 		}
 	}

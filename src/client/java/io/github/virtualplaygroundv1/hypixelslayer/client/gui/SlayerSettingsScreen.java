@@ -9,6 +9,7 @@ import io.github.virtualplaygroundv1.hypixelslayer.client.profit.SlayerProfitTra
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.LanguageSelectScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -28,11 +29,17 @@ public class SlayerSettingsScreen extends Screen {
 	private static final int SIDEBAR = 100;
 	/** Breite des Zahlenfelds "− 60 +". */
 	private static final int STEPPER_W = 78;
+	/** Breite vom ▶-Knopf zum Anhören eines Tons. */
+	private static final int PREVIEW_W = 18;
+	/** Reiter, deren Abschnitte man einklappen kann (getestet im Reiter Sounds, jetzt in allen Reitern). */
+	private static final java.util.Set<String> COLLAPSIBLE = java.util.Set.copyOf(SlayerConfig.CATEGORIES);
 
 	private final Screen parent;
 	private final List<Ui.Hotspot> hotspots = new ArrayList<>();
 	/** Bereiche, in denen das Mausrad eine Zahl ändert. */
 	private final List<NumberArea> numberAreas = new ArrayList<>();
+	/** Zeilen mit Auswahl-Einstellung: Rechtsklick wählt die vorherige Möglichkeit. */
+	private final List<NumberArea> selectAreas = new ArrayList<>();
 	private String category = SlayerConfig.CATEGORIES.getFirst();
 	private String search = "";
 	private boolean searchFocused = false;
@@ -62,6 +69,7 @@ public class SlayerSettingsScreen extends Screen {
 		super.extractRenderState(g, mx, my, partialTick);
 		hotspots.clear();
 		numberAreas.clear();
+		selectAreas.clear();
 
 		int pw = Math.min(width - 20, 480);
 		int ph = Math.min(height - 16, 300);
@@ -138,7 +146,9 @@ public class SlayerSettingsScreen extends Screen {
 		if (search.isBlank()) {
 			heading = SlayerOptions.label(category);
 			for (Option o : SlayerConfig.OPTIONS) {
-				if (o.category().equals(category)) sections.computeIfAbsent(SlayerOptions.label(o.section()), k -> new ArrayList<>()).add(o);
+				if (o.category().equals(category)) {
+					sections.computeIfAbsent(SlayerOptions.label(o.section()), k -> new ArrayList<>()).add(o);
+				}
 			}
 		} else {
 			heading = Lang.t("Suchergebnisse", "Search results");
@@ -161,6 +171,12 @@ public class SlayerSettingsScreen extends Screen {
 
 		// Knöpfe oben in einzelnen Kategorien
 		String open = Lang.t("Öffnen", "Open");
+		if (search.isBlank() && category.equals("Allgemein")) {
+			y = actionRow(g, mx, my, cx, cw, y, top, bottom, Lang.t("Minecraft-Sprache", "Minecraft Language"),
+					Lang.t("Öffnet die Spracheinstellungen von Minecraft.", "Opens Minecraft's language settings."), open, false,
+					() -> minecraft.gui.setScreen(new LanguageSelectScreen(this, minecraft.options, minecraft.getLanguageManager())));
+			y += 6;
+		}
 		if (search.isBlank() && category.equals("HUD")) {
 			y = actionRow(g, mx, my, cx, cw, y, top, bottom, Lang.t("Overlays verschieben", "Move Overlays"),
 					Lang.t("Position und Größe von HUD, Boss-Timer und Profit-Tracker ändern.",
@@ -168,7 +184,7 @@ public class SlayerSettingsScreen extends Screen {
 					() -> minecraft.gui.setScreen(new SlayerHudEditorScreen(this)));
 			y += 6;
 		}
-		if (search.isBlank() && category.equals("Profit-Tracker")) {
+		if (search.isBlank() && category.equals("Profit")) {
 			y = actionRow(g, mx, my, cx, cw, y, top, bottom, Lang.t("Profit-Historie", "Profit History"),
 					Lang.t("Die letzten 10 Sessions pro Slayer ansehen.",
 							"View the last 10 sessions per slayer."), open, false,
@@ -196,7 +212,7 @@ public class SlayerSettingsScreen extends Screen {
 			y += 6;
 		}
 
-		if (search.isBlank() && category.equals("Carries")) {
+		if (search.isBlank() && category.equals("Carrys")) {
 			y = actionRow(g, mx, my, cx, cw, y, top, bottom, Lang.t("Carry-Tracker öffnen", "Open Carry Tracker"),
 					Lang.t("Kunden, Aufträge, Zahlungen, Preisliste und Einnahmen.",
 							"Customers, orders, payments, price list and earnings."), open, false,
@@ -223,6 +239,11 @@ public class SlayerSettingsScreen extends Screen {
 					Lang.t("Bosse, Kosten und Zeit bis zum nächsten Slayer-Level und Level-Guide.",
 							"Bosses, costs and time until the next slayer level and level guide."), open, false,
 					() -> minecraft.gui.setScreen(new SlayerLevelScreen(this)));
+			y = actionRow(g, mx, my, cx, cw, y, top, bottom, Lang.t("Ziele zurücksetzen", "Reset Goals"),
+					Lang.t("Startet die Session für die Session-Ziele neu (Bosse, Profit und Zeit wieder ab 0).",
+							"Starts the session for the session goals over (bosses, profit and time from 0 again)."),
+					Lang.t("Zurücksetzen", "Reset"), true,
+					io.github.virtualplaygroundv1.hypixelslayer.client.slayer.SessionGoals::reset);
 			y += 6;
 		}
 
@@ -232,16 +253,44 @@ public class SlayerSettingsScreen extends Screen {
 		}
 
 		for (Map.Entry<String, List<Option>> section : sections.entrySet()) {
-			Ui.draw(g, font, section.getKey(), Ui.SEMIBOLD, cx + 2, y, Ui.CYAN);
+			// Einklappbare Abschnitte (alle Reiter, ohne Suche). Zustand bleibt gespeichert.
+			boolean collapsible = search.isBlank() && COLLAPSIBLE.contains(category);
+			String collapseKey = "ui_collapsed_" + category + "_" + section.getValue().getFirst().section();
+			boolean collapsed = collapsible && SlayerConfig.getNumber(collapseKey, 0) == 1;
+			if (collapsible) {
+				boolean headHover = my >= top && my < bottom && Ui.inside(mx, my, cx - 2, y - 4, cw + 4, 17);
+				if (headHover) Ui.fillRounded(g, cx - 2, y - 4, cw + 4, 17, 3, 0xFF161B23);
+				Ui.draw(g, font, (collapsed ? "▶ " : "▼ ") + section.getKey(), Ui.SEMIBOLD, cx + 2, y, Ui.CYAN);
+				String toggle = collapsed
+						? Lang.t("aufklappen", "expand") + " (" + section.getValue().size() + ")"
+						: Lang.t("zuklappen", "collapse");
+				Ui.draw(g, font, toggle, Ui.SMALL, cx + cw - 2 - Ui.width(font, toggle, Ui.SMALL), y + 1, headHover ? Ui.TEXT : Ui.TEXT_MUTED);
+				if (headHover) {
+					hotspots.add(new Ui.Hotspot(cx - 2, Math.max(y - 4, top), cw + 4, 17, () -> {
+						SlayerConfig.setNumber(collapseKey, collapsed ? 0 : 1);
+						SlayerConfig.save();
+					}));
+					g.requestCursor(CursorTypes.POINTING_HAND);
+				}
+			} else {
+				Ui.draw(g, font, section.getKey(), Ui.SEMIBOLD, cx + 2, y, Ui.CYAN);
+			}
 			y += 12;
 			g.fill(cx, y, cx + cw, y + 1, Ui.PANEL_BORDER);
 			y += 6;
+			if (collapsed) {
+				y += 4;
+				continue;
+			}
 
 			for (Option o : section.getValue()) {
 				// Unter-Einstellungen eingerückt; ausgegraut und gesperrt, solange die Haupteinstellung aus ist
 				int indent = o.parent() != null ? 12 : 0;
 				boolean enabled = o.parentEnabled();
-				int controlW = o.isNumber() ? STEPPER_W : o.isChoice() ? Ui.segmentWidth(font, o.displayOff(), o.displayOn()) : 22;
+				int controlW = o.isNumber() ? STEPPER_W : o.isSelect() ? selectWidth(o)
+						: o.isChoice() ? Ui.segmentWidth(font, o.displayOff(), o.displayOn()) : 22;
+				boolean preview = io.github.virtualplaygroundv1.hypixelslayer.client.config.SoundPreview.has(o);
+				if (preview) controlW += PREVIEW_W + 6;
 				List<FormattedCharSequence> lines = font.split(Ui.text(o.displayDescription(), Ui.SMALL), cw - indent - controlW - 22);
 				int rowH = 12 + lines.size() * 9 + 6;
 				boolean rowVisible = y + rowH > top && y < bottom;
@@ -258,12 +307,34 @@ public class SlayerSettingsScreen extends Screen {
 
 				if (o.isNumber()) {
 					stepper(g, o, cx + cw - 4 - STEPPER_W, y + (rowH - 6 - 16) / 2, enabled && rowVisible, mx, my, top, bottom);
+				} else if (o.isSelect()) {
+					int sx = cx + cw - 4 - controlW, sy = y + (rowH - 6 - 14) / 2;
+					select(g, o, sx, sy, controlW, enabled, hover);
+					if (hover) {
+						// Links: nächste Möglichkeit, rechts: vorherige, Mausrad geht auch
+						hotspots.add(new Ui.Hotspot(cx, Math.max(y - 3, top), cw, rowH, () -> cycle(o, 1)));
+						selectAreas.add(new NumberArea(cx, Math.max(y - 3, top), cw, rowH, o));
+						numberAreas.add(new NumberArea(sx, sy, controlW, 14, o));
+						g.requestCursor(CursorTypes.POINTING_HAND);
+					}
 				} else {
 					boolean value = SlayerConfig.get(o);
 					if (o.isChoice()) {
 						Ui.segmented(g, font, cx + cw - 4 - controlW, y + (rowH - 6 - 14) / 2, o.displayOff(), o.displayOn(), value, hover);
 					} else {
 						Ui.toggle(g, cx + cw - 26, y + (rowH - 6 - 12) / 2, value && enabled, hover);
+					}
+					if (preview) {
+						// ▶ Ton anhören (geht auch, wenn der Ton ausgeschaltet ist)
+						int bx = cx + cw - 26 - 6 - PREVIEW_W, by = y + (rowH - 6 - 14) / 2;
+						boolean bh = rowVisible && my >= top && my < bottom && Ui.inside(mx, my, bx, by, PREVIEW_W, 14);
+						Ui.box(g, bx, by, PREVIEW_W, 14, 4, bh ? 0xFF161B23 : 0xFF11151B, bh ? Ui.BLUE_BORDER : 0xFF3A4250);
+						Ui.drawCentered(g, font, "▶", Ui.SMALL, bx + PREVIEW_W / 2, by + 3, bh ? Ui.TEXT : Ui.TEXT_MUTED, false);
+						if (bh) {
+							hotspots.add(new Ui.Hotspot(bx, by, PREVIEW_W, 14,
+									() -> io.github.virtualplaygroundv1.hypixelslayer.client.config.SoundPreview.play(o)));
+							g.requestCursor(CursorTypes.POINTING_HAND);
+						}
 					}
 					if (hover) {
 						hotspots.add(new Ui.Hotspot(cx, Math.max(y - 3, top), cw, rowH, () -> SlayerConfig.set(o, !SlayerConfig.get(o))));
@@ -321,6 +392,29 @@ public class SlayerSettingsScreen extends Screen {
 		numberAreas.add(new NumberArea(x, y, STEPPER_W, h, o));
 		if (minusHover || plusHover) g.requestCursor(CursorTypes.POINTING_HAND);
 		else if (hoverBox) g.requestCursor(CursorTypes.IBEAM);
+	}
+
+	/** Breite der Auswahl "< Nur Session >": so breit wie die längste Möglichkeit. */
+	private int selectWidth(Option o) {
+		int w = 0;
+		for (int i = 0; i <= o.max(); i++) w = Math.max(w, Ui.width(font, o.displayChoice(i), Ui.SMALL));
+		return w + 30;
+	}
+
+	/** Auswahl mit Pfeilen links und rechts und der gewählten Möglichkeit in der Mitte. */
+	private void select(GuiGraphicsExtractor g, Option o, int x, int y, int w, boolean enabled, boolean hover) {
+		int h = 14;
+		Ui.box(g, x, y, w, h, 4, hover ? 0xFF161B23 : 0xFF11151B, hover ? Ui.BLUE_BORDER : 0xFF3A4250);
+		int arrow = enabled ? (hover ? Ui.TEXT : Ui.TEXT_MUTED) : Ui.TEXT_DIM;
+		Ui.draw(g, font, "<", Ui.SEMIBOLD, x + 6, y + 3, arrow);
+		Ui.draw(g, font, ">", Ui.SEMIBOLD, x + w - 10, y + 3, arrow);
+		Ui.drawCentered(g, font, o.displayChoice(SlayerConfig.choice(o)), Ui.SMALL, x + w / 2, y + 3, enabled ? Ui.TEXT : Ui.TEXT_DIM, false);
+	}
+
+	/** Nächste (dir = 1) oder vorherige (dir = -1) Möglichkeit, am Ende geht es wieder von vorn los. */
+	private void cycle(Option o, int dir) {
+		int count = o.max() + 1;
+		SlayerConfig.setInt(o, ((SlayerConfig.choice(o) + dir) % count + count) % count);
 	}
 
 	private void step(Option o, int dir) {
@@ -381,6 +475,14 @@ public class SlayerSettingsScreen extends Screen {
 			}
 			finishEditing();
 			if (wasFocused) return true;
+		} else if (event.button() == 1) {
+			for (NumberArea a : List.copyOf(selectAreas)) {
+				if (Ui.inside(event.x(), event.y(), a.x(), a.y(), a.w(), a.h())) {
+					finishEditing();
+					cycle(a.option(), -1);
+					return true;
+				}
+			}
 		}
 		return super.mouseClicked(event, doubleClick);
 	}

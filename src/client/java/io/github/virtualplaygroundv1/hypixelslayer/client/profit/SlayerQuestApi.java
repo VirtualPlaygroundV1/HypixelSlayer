@@ -104,14 +104,13 @@ public final class SlayerQuestApi {
 
 	// ------------------------------------------------------------------ Gebiet
 
-	private static final Set<String> END_AREAS = Set.of("The End", "Dragon's Nest", "Void Sepulture", "Zealot Bruiser Hideout", "Void Slate");
 
 	/** Alle Gebietsnamen, die für einen Slayer zählen (SkyHanni checkTypeForCurrentArea). */
 	private static final Set<String> KNOWN_AREAS = Set.of(
 			"Graveyard", "Revenant Cave", "Crypts",
 			"Spider Mound", "Arachne's Burrow", "Arachne's Sanctuary", "Burning Desert",
 			"Ruins", "Howling Cave", "Soul Cave", "Spirit Cave", "Restless Cave",
-			"Void Sepulture", "Zealot Bruiser Hideout", "Dragon's Nest", "The End", "Void Slate",
+			"Void Sepulture", "Zealot Bruiser Hideout", "Dragon's Nest",
 			"Stronghold", "The Wasteland", "Smoldering Tomb",
 			"Stillgore Château", "Oubliette");
 
@@ -143,28 +142,25 @@ public final class SlayerQuestApi {
 		currentAreaType = typeForArea(area);
 	}
 
+	/** Slayer des Gebiets, wenn das Gebiet in den Einstellungen (Profit → Gebiete) eingeschaltet ist. */
 	private static SlayerType typeForArea(String area) {
+		if (!SlayerOptions.areaEnabled(area)) return null;
 		switch (area) {
-			case "Graveyard":
-				return SlayerConfig.get(SlayerOptions.PROFIT_REVENANT_GRAVEYARD) ? SlayerType.REVENANT : null;
-			case "Revenant Cave", "Crypts":
+			case "Revenant Cave", "Crypts", "Graveyard":
 				return SlayerType.REVENANT;
 			case "Spider Mound", "Arachne's Burrow", "Arachne's Sanctuary", "Burning Desert":
 				return SlayerType.TARANTULA;
 			// Restless Cave = neue Wolfshöhle auf Moonglade (SkyBlock 0.28, Dez. 2026)
 			case "Ruins", "Howling Cave", "Soul Cave", "Spirit Cave", "Restless Cave":
 				return SlayerType.SVEN;
-			case "Void Sepulture", "Zealot Bruiser Hideout":
+			case "Void Sepulture", "Zealot Bruiser Hideout", "Dragon's Nest":
 				return SlayerType.VOID;
-			case "Dragon's Nest":
-				return SlayerConfig.get(SlayerOptions.PROFIT_VOIDGLOOM_NEST) ? SlayerType.VOID : null;
 			case "Stronghold", "The Wasteland", "Smoldering Tomb":
 				return SlayerType.INFERNO;
 			case "Stillgore Château", "Oubliette":
 				return SlayerType.VAMPIRE;
 			default:
-				// Restliches End (SkyHanni: "kein Gebiet" auf der End-Insel)
-				if (END_AREAS.contains(area) && SlayerConfig.get(SlayerOptions.PROFIT_VOIDGLOOM_EVERYWHERE)) return SlayerType.VOID;
+				// Nur in den Gebieten, die unter Profit → Gebiete stehen und eingeschaltet sind (das restliche End zählt nicht)
 				return null;
 		}
 	}

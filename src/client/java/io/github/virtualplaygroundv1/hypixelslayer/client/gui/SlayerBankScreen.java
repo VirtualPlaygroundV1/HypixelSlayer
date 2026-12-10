@@ -37,7 +37,7 @@ public class SlayerBankScreen extends SlayerPageScreen {
 
 	@Override
 	protected String settingsCategory() {
-		return "Profit-Tracker";
+		return "Profit";
 	}
 
 	@Override

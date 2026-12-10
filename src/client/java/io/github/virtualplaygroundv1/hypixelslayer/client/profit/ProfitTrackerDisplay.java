@@ -47,6 +47,16 @@ public final class ProfitTrackerDisplay {
 	private static final int YELLOW = 0xFFFFE08A;
 	private static final int AQUA = 0xFF79C6DC;
 
+	/** Uptime-Anzeige: 0 = aus, 1 = nur Session, 2 = nur Gesamt, 3 = beide. */
+	private static boolean uptimeInView(DisplayMode mode) {
+		return switch (SlayerConfig.choice(SlayerOptions.PROFIT_UPTIME)) {
+			case 1 -> mode == DisplayMode.SESSION;
+			case 2 -> mode == DisplayMode.TOTAL;
+			case 3 -> true;
+			default -> false;
+		};
+	}
+
 	/** Klick-Aktion: button 0 = links, 1 = rechts. */
 	interface Click {
 		void run(int button, boolean ctrl, boolean shift);
@@ -196,8 +206,7 @@ public final class ProfitTrackerDisplay {
 		}
 
 		// ---------- buildFinalDisplay: Uptime, Anzeige-Modus, Sitzungs-Knöpfe
-		boolean onlySession = SlayerConfig.get(SlayerOptions.PROFIT_ONLY_SESSION_UPTIME);
-		if (SlayerConfig.get(SlayerOptions.PROFIT_SHOW_UPTIME) && (!onlySession || mode != DisplayMode.TOTAL)) {
+		if (uptimeInView(mode)) {
 			Line uptime = new Line();
 			uptime.cells.add(Cell.of("Uptime: ", YELLOW));
 			uptime.cells.add(Cell.of(Format.time(duration), AQUA));
@@ -255,7 +264,7 @@ public final class ProfitTrackerDisplay {
 		Line line = new Line();
 		line.itemRow = true;
 		line.amount = Cell.of(Format.separators(displayAmount) + "x", newDrop ? GREEN : GRAY);
-		line.name = new Cell(name, hidden ? DIM : (coin ? GOLD : WHITE), hidden);
+		line.name = new Cell(name, hidden ? DIM : (coin ? GOLD : SlayerOptions.textColor()), hidden);
 		line.price = Cell.of(Format.fixedShort(price), hidden ? GRAY : (price < 0 ? RED : GOLD));
 
 		// Tooltip (buildLore)
@@ -348,9 +357,9 @@ public final class ProfitTrackerDisplay {
 		};
 		lines.add(profitLine);
 
-		// Profit pro Stunde (nicht bei "Gesamt", wenn nur die Sitzung Uptime zeigen soll)
+		// Profit pro Stunde: in denselben Ansichten wie die Uptime (Uptime aus: nur in der Session)
 		boolean show = SlayerConfig.get(SlayerOptions.PROFIT_PER_HOUR)
-				&& !(mode == DisplayMode.TOTAL && SlayerConfig.get(SlayerOptions.PROFIT_ONLY_SESSION_UPTIME));
+				&& (SlayerConfig.choice(SlayerOptions.PROFIT_UPTIME) == 0 ? mode != DisplayMode.TOTAL : uptimeInView(mode));
 		if (show && snap.duration() > 0) {
 			double perHour = snap.perHour();
 			String phLabel = Lang.t("Profit pro Stunde: ", "Profit Per Hour: ");

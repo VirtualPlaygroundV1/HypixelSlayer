@@ -245,12 +245,19 @@ public final class RngMeter {
 				debug("XP pro Boss (" + cat + "): " + diff);
 			} else if (diff < 0 && m.hasGoal()) {
 				// Das Item ist über das Meter gedroppt: Hypixel zieht die benötigte XP ab, der Rest bleibt gespeichert
-				SlayerTracker.chat(Component.literal(Lang.t("RNG-Meter: " + m.goalName + " erhalten! ",
-								"RNG Meter: " + m.goalName + " obtained! "))
-						.withStyle(ChatFormatting.LIGHT_PURPLE)
-						.append(Component.literal(Lang.t("Verbraucht ", "Used ") + Format.separators(old - xp + gainOrZero(m, cat))
-								+ " XP, " + Lang.t("übrig ", "left ") + Format.separators(xp) + " XP")
-								.withStyle(ChatFormatting.GRAY)));
+				if (SlayerOptions.showChat(SlayerOptions.RNG_ALERT)) {
+					SlayerTracker.chat(Component.literal(Lang.t("RNG-Meter: " + m.goalName + " erhalten! ",
+									"RNG Meter: " + m.goalName + " obtained! "))
+							.withStyle(ChatFormatting.LIGHT_PURPLE)
+							.append(Component.literal(Lang.t("Verbraucht ", "Used ") + Format.separators(old - xp + gainOrZero(m, cat))
+									+ " XP, " + Lang.t("übrig ", "left ") + Format.separators(xp) + " XP")
+									.withStyle(ChatFormatting.GRAY)));
+				}
+				if (SlayerOptions.showPopup(SlayerOptions.RNG_ALERT)) {
+					io.github.virtualplaygroundv1.hypixelslayer.client.hud.AlertHud.showImportant(
+							Lang.t("RNG-Meter erhalten!", "RNG meter obtained!"), m.goalName,
+							SlayerOptions.alertColor(SlayerOptions.RNG_ALERT_COLOR, io.github.virtualplaygroundv1.hypixelslayer.client.hud.AlertHud.COLOR_COCOON));
+				}
 			}
 		}
 		save();
@@ -276,6 +283,7 @@ public final class RngMeter {
 		}
 		// Die Items kommen kurz nach dem Öffnen; alle 10 Ticks neu lesen (Auswahl kann sich im Menü ändern)
 		if (menuScanTicks++ % 10 != 0) return;
+		if (Sidebar.clean(screen.getTitle().getString()).contains("Active Effects")) BuffTracker.onEffectsMenu(mc, screen);
 		String type = menuType(screen);
 		if (type != null) scanMenu(mc, screen, type);
 		else if (Sidebar.clean(screen.getTitle().getString()).equals("Slayer")) scanSlayerMenu(mc, screen);
@@ -359,7 +367,7 @@ public final class RngMeter {
 	private static void dumpMenu(Minecraft mc, AbstractContainerScreen<?> screen) {
 		String title = Sidebar.clean(screen.getTitle().getString());
 		debug("Menü geöffnet: '" + title + "'");
-		if (!title.contains("RNG") && !title.contains("Slayer")) return;
+		if (!title.contains("RNG") && !title.contains("Slayer") && !title.contains("Effects")) return;
 		for (Slot slot : screen.getMenu().slots) {
 			if (slot.container == mc.player.getInventory()) continue;
 			ItemStack stack = slot.getItem();
@@ -459,7 +467,7 @@ public final class RngMeter {
 		return false;
 	}
 
-	private static List<String> loreLines(ItemStack stack) {
+	public static List<String> loreLines(ItemStack stack) {
 		List<String> out = new ArrayList<>();
 		if (stack == null || stack.isEmpty()) return out;
 		ItemLore lore = stack.get(DataComponents.LORE);

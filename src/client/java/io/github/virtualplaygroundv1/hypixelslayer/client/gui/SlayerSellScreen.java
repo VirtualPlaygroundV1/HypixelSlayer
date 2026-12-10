@@ -38,7 +38,7 @@ public class SlayerSellScreen extends SlayerPageScreen {
 
 	@Override
 	protected String settingsCategory() {
-		return "Profit-Tracker";
+		return "Profit";
 	}
 
 	private List<Held> held() {

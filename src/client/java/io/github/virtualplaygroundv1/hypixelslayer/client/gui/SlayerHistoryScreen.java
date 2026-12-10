@@ -87,7 +87,7 @@ public class SlayerHistoryScreen extends Screen {
 				+ SlayerProfitTracker.priceSource().sellName();
 		// Knöpfe: Tracker-Einstellungen und CSV-Export
 		int bx = SlayerPageScreen.drawTopButton(g, font, hotspots, Lang.t("Einstellungen", "Settings"), px + pw - 28, py, mx, my,
-				() -> minecraft.gui.setScreen(new SlayerSettingsScreen(this, "Profit-Tracker")));
+				() -> minecraft.gui.setScreen(new SlayerSettingsScreen(this, "Profit")));
 		bx = SlayerPageScreen.drawTopButton(g, font, hotspots, Lang.t("Als CSV exportieren", "Export as CSV"), bx - 5, py, mx, my,
 				io.github.virtualplaygroundv1.hypixelslayer.client.export.CsvExport::exportAll);
 		int hintX = px + 28 + Ui.width(font, title, Ui.SEMIBOLD) + 10;

@@ -72,6 +72,7 @@ public final class CsvExport {
 			rows += write(dir, Lang.t("drops.csv", "drops.csv"), drops());
 			rows += write(dir, Lang.t("kill_zeiten.csv", "kill_times.csv"), killSummary());
 			rows += write(dir, Lang.t("kill_zeiten_einzeln.csv", "kill_times_single.csv"), killSingle());
+			rows += write(dir, Lang.t("zeitanalyse.csv", "time_analysis.csv"), timeAnalysis());
 			rows += write(dir, Lang.t("gluecks_meter.csv", "luck_meter.csv"), luck());
 			rows += write(dir, Lang.t("cocoon_bilanz.csv", "cocoon_balance.csv"), cocoons());
 			rows += write(dir, Lang.t("slayer_level.csv", "slayer_levels.csv"), levels());
@@ -80,8 +81,8 @@ public final class CsvExport {
 			HypixelSlayer.LOGGER.info("CSV-Export: {} Zeilen nach {}", rows, dir);
 
 			final int total = rows;
-			SlayerTracker.chat(Component.literal(Lang.t("CSV-Export fertig: 9 Dateien, " + total + " Zeilen. ",
-							"CSV export done: 9 files, " + total + " rows. "))
+			SlayerTracker.chat(Component.literal(Lang.t("CSV-Export fertig: 10 Dateien, " + total + " Zeilen. ",
+							"CSV export done: 10 files, " + total + " rows. "))
 					.withStyle(ChatFormatting.GREEN)
 					.append(Component.literal(Lang.t("[Ordner öffnen]", "[Open folder]"))
 							.withStyle(s -> s.withColor(ChatFormatting.AQUA).withBold(true)
@@ -155,6 +156,28 @@ public final class CsvExport {
 				KillStats.Stats s = e.getValue();
 				t.add(e.getKey(), s.count, dec(s.best, 2), date(s.bestAt), dec(s.average(), 2), dec(s.recentAverage(), 2),
 						dec(s.recentMedian(), 2), s.recent.size());
+			}
+		}
+		return t;
+	}
+
+	/** Zeitanalyse: pro analysiertem Kill die Sekunden je Phase. */
+	private static Table timeAnalysis() {
+		var phases = io.github.virtualplaygroundv1.hypixelslayer.client.slayer.TimeAnalysis.Phase.values();
+		List<String> header = new ArrayList<>(List.of(Lang.t("Kategorie", "Category"), Lang.t("Nr. (1 = ältester)", "No. (1 = oldest)"),
+				Lang.t("Kill-Zeit (s)", "Kill time (s)")));
+		for (var p : phases) header.add(p.label() + " (s)");
+		header.add(Lang.t("Schaden/s", "Damage/s"));
+		Table t = new Table(header.toArray(new String[0]));
+		for (Map.Entry<String, io.github.virtualplaygroundv1.hypixelslayer.client.slayer.TimeAnalysis.Stats> e
+				: io.github.virtualplaygroundv1.hypixelslayer.client.slayer.TimeAnalysis.all().entrySet()) {
+			var recent = e.getValue().recent;
+			for (int i = 0; i < recent.size(); i++) {
+				var f = recent.get(i);
+				List<Object> row = new ArrayList<>(List.of(e.getKey(), i + 1, dec(f.total, 2)));
+				for (var p : phases) row.add(dec(f.get(p), 2));
+				row.add(f.dps() > 0 ? Math.round(f.dps()) : "");
+				t.add(row.toArray());
 			}
 		}
 		return t;

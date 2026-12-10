@@ -32,10 +32,10 @@ public final class SlayerConfig {
 	public record Option(String key, String category, String section, String name, String description, boolean defaultValue,
 						 String offLabel, String onLabel, Option parent,
 						 String nameEn, String descriptionEn, String offLabelEn, String onLabelEn,
-						 int min, int max, int defaultNumber) {
+						 int min, int max, int defaultNumber, List<String> choices, List<String> choicesEn) {
 		public Option(String key, String category, String section, String name, String description, boolean defaultValue,
 					  String offLabel, String onLabel, Option parent) {
-			this(key, category, section, name, description, defaultValue, offLabel, onLabel, parent, null, null, null, null, 0, 0, 0);
+			this(key, category, section, name, description, defaultValue, offLabel, onLabel, parent, null, null, null, null, 0, 0, 0, null, null);
 		}
 
 		public Option(String key, String category, String section, String name, String description, boolean defaultValue) {
@@ -55,19 +55,37 @@ public final class SlayerConfig {
 		/** Zahl mit − / + (z. B. AFK-Timer). */
 		public static Option number(Option parent, String key, String name, String description, int defaultNumber, int min, int max) {
 			return new Option(key, parent.category(), parent.section(), name, description, false, null, null, parent,
-					null, null, null, null, min, max, defaultNumber);
+					null, null, null, null, min, max, defaultNumber, null, null);
+		}
+
+		/** Auswahl aus mehreren Möglichkeiten (Wert = Index in choices, gespeichert wie eine Zahl). parent darf null sein. */
+		public static Option select(String key, String category, String section, Option parent, String name, String description,
+									int defaultIndex, String... choices) {
+			return new Option(key, category, section, name, description, false, null, null, parent,
+					null, null, null, null, 0, choices.length - 1, defaultIndex, List.of(choices), null);
+		}
+
+		/** Auswahl als Unter-Einstellung von parent. */
+		public static Option select(Option parent, String key, String name, String description, int defaultIndex, String... choices) {
+			return select(key, parent.category(), parent.section(), parent, name, description, defaultIndex, choices);
+		}
+
+		/** Englische Namen der Auswahl-Möglichkeiten. */
+		public Option choicesEn(String... en) {
+			return new Option(key, category, section, name, description, defaultValue, offLabel, onLabel, parent,
+					nameEn, descriptionEn, offLabelEn, onLabelEn, min, max, defaultNumber, choices, List.of(en));
 		}
 
 		/** Englischer Name und Beschreibung. */
 		public Option en(String nameEn, String descriptionEn) {
 			return new Option(key, category, section, name, description, defaultValue, offLabel, onLabel, parent,
-					nameEn, descriptionEn, offLabelEn, onLabelEn, min, max, defaultNumber);
+					nameEn, descriptionEn, offLabelEn, onLabelEn, min, max, defaultNumber, choices, choicesEn);
 		}
 
 		/** Englische Texte inklusive der beiden Auswahl-Beschriftungen. */
 		public Option en(String nameEn, String descriptionEn, String offEn, String onEn) {
 			return new Option(key, category, section, name, description, defaultValue, offLabel, onLabel, parent,
-					nameEn, descriptionEn, offEn, onEn, min, max, defaultNumber);
+					nameEn, descriptionEn, offEn, onEn, min, max, defaultNumber, choices, choicesEn);
 		}
 
 		public String displayName() {
@@ -87,7 +105,17 @@ public final class SlayerConfig {
 		}
 
 		public boolean isNumber() {
-			return max > min;
+			return max > min && choices == null;
+		}
+
+		public boolean isSelect() {
+			return choices != null;
+		}
+
+		/** Beschriftung der Möglichkeit i in der Spielsprache. */
+		public String displayChoice(int i) {
+			List<String> list = Lang.german() || choicesEn == null ? choices : choicesEn;
+			return list.get(Math.max(0, Math.min(list.size() - 1, i)));
 		}
 
 		public boolean isChoice() {
@@ -96,13 +124,20 @@ public final class SlayerConfig {
 
 		/** false, wenn die übergeordnete Einstellung ausgeschaltet ist. */
 		public boolean parentEnabled() {
-			return parent == null || (SlayerConfig.get(parent) && parent.parentEnabled());
+			// Auswahl als übergeordnete Einstellung (z. B. "Aus / Nur Chat / …"): an, sobald nicht "Aus" gewählt ist
+			boolean on = parent != null && (parent.isSelect() ? SlayerConfig.choice(parent) > 0 : SlayerConfig.get(parent));
+			return parent == null || (on && parent.parentEnabled());
 		}
 	}
 
 	/** An und (falls Unter-Einstellung) die übergeordnete Einstellung ebenfalls an. */
 	public static boolean active(Option option) {
 		return get(option) && option.parentEnabled();
+	}
+
+	/** Gewählter Index einer Auswahl-Einstellung. */
+	public static int choice(Option option) {
+		return getInt(option);
 	}
 
 	public static final List<String> CATEGORIES = SlayerOptions.CATEGORIES;
@@ -162,6 +197,7 @@ public final class SlayerConfig {
 				if (p.isBoolean()) VALUES.put(e.getKey(), p.getAsBoolean());
 				else if (p.isNumber()) NUMBERS.put(e.getKey(), p.getAsDouble());
 			}
+			SlayerOptions.migrate(VALUES, NUMBERS);
 		} catch (Exception e) {
 			HypixelSlayer.LOGGER.warn("Konnte {} nicht lesen, verwende Standardwerte.", FILE, e);
 		}
@@ -169,7 +205,10 @@ public final class SlayerConfig {
 
 	public static void save() {
 		Map<String, Object> out = new LinkedHashMap<>();
-		for (Option o : OPTIONS) out.put(o.key(), get(o));
+		for (Option o : OPTIONS) {
+			if (o.isNumber() || o.isSelect()) continue; // stehen in NUMBERS
+			out.put(o.key(), get(o));
+		}
 		out.putAll(NUMBERS);
 		try {
 			Files.createDirectories(FILE.getParent());
