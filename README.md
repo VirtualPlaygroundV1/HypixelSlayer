@@ -11,18 +11,28 @@ The mod is available in English and German.
 ## Highlights
 
 ### Boss helpers for every slayer
-The mod watches the fight and tells you what to do next: a highlighted target, a clear alert in the middle of the
-screen and a phase display.
-- **Sven Packmaster T5:** shows which of the four Alpha Chiefs the boss is possessing, warns you when you kill the
-  wrong one and tells you when the boss is vulnerable. In T1–T4 it highlights the pups and shows how much they protect
-  the boss.
-- **Voidgloom Seraph:** beacons, skulls, hit phases and lasers
-- **Inferno Demonlord:** attunement and the matching dagger, demons and pillars
-- **Tarantula Broodfather:** eggs, highlighted through walls
-- **Revenant Horror:** Thermonuclear and TNT
+The mod watches the fight and tells you what to do next: a marked target, a clear alert in the middle of the screen,
+a line below your crosshair that always shows the current phase, and a phase display in the HUD.
+- **Sven Packmaster T5:** marks the Alpha Chief the boss is possessing in green (the others in red), can draw a line
+  to the right chief and hide the other chiefs, warns you when you kill the wrong one and tells you when the boss is
+  vulnerable. In T1–T4 it highlights the pups and shows how much they protect the boss.
+- **Voidgloom Seraph:** "SHIELD BREAK · 56 hits", "MELEE / DPS" or "LASER PHASE · 5.2 s" below your crosshair (the
+  laser countdown adapts to server lag), plus your own beacons and skulls.
+- **Inferno Demonlord:** "SPIRIT · Deathripper Dagger · 4 hits": the matching dagger from your inventory, whether it
+  is in the wrong mode and the hits until the next switch, also for the demons Quazii and Typhoeus.
+- **Tarantula Broodfather:** your own eggs, highlighted through walls
+- **Revenant Horror:** Thermonuclear, TNT, Enrage and an early warning a few seconds before it enrages
 - **Riftstalker Bloodfiend (Beta):** Twinclaws, Steak Stake, Ichor and Mania. Not tested in game yet, so feedback is
   very welcome.
+- **Mob marking:** your boss and slayer minibosses get a green outline, a filled colour or both, visible through walls.
+- **Boss and miniboss sounds:** mute the sounds of each boss and miniboss separately, including what they summon.
 - Works for your party members' and carry customers' bosses too.
+
+### Time analysis: where do you lose time?
+Every boss fight is split into phases: damage, **no damage** (the boss can be hit, but its health is not dropping)
+and the phases in which the boss is protected (hit shield, laser, pups, chiefs, eggs, demons, thermonuclear). The
+"Time Analysis" tab on the kill times page compares your last 50 kills with your 10 fastest and shows where you lose
+the most time, plus your damage per second. An optional chat line after every kill shows the split right away.
 
 ### Kill times and personal bests
 Every boss kill is timed, from spawn to death. For each slayer and tier you get your personal best, average, median and
@@ -57,6 +67,13 @@ For players who sell carries: customers, orders, prices per tier, payments and r
 |---|---|
 | ![Carry tracker overview](docs/screenshots/carries-overview.png) | ![Carry tracker customer page](docs/screenshots/carries-customer.png) |
 
+### During your quest
+- **Boss ETA:** how long until your boss spawns, e.g. "Boss in ~0:12", based on your last 10 quests of that tier
+- **Session goals:** set a number of bosses, a profit or a slayer level for your session and follow your progress
+  in the HUD, with the time left at your current pace
+- **Buff reminder:** warns before God Potion, Booster Cookie, Wisp's Ice-Flavored Water or Gummy Polar Bear run out
+- **Mayor:** shows the slayer perks of the current mayor or minister (Aatrox) and includes them in the level forecast
+
 ### More tools
 - **RNG meter planner:** progress, bosses left and cost until your selected drop
 - **Level forecast:** XP, bosses, time and coins until your next slayer level
@@ -67,6 +84,10 @@ For players who sell carries: customers, orders, prices per tier, payments and r
 - **Price drop warning:** a chat message when the price of a slayer drop in your inventory falls sharply
 - **Rare drop effects:** an animation with the item and its value for rare slayer drops
 - **CSV export:** all of your statistics as spreadsheets
+
+### Settings your way
+Every setting is in the in-game GUI. Sections can be collapsed, every alert can be shown in chat, as a popup, both or
+not at all, every popup has its own text colour, and every sound the mod plays has a ▶ button to listen to it first.
 
 | Level forecast | Selling |
 |---|---|
@@ -82,9 +103,14 @@ For players who sell carries: customers, orders, prices per tier, payments and r
 - **[GitHub Releases](https://github.com/VirtualPlaygroundV1/HypixelSlayer/releases)**: the same jar file to download
   yourself. Put it in your `mods` folder together with Fabric API.
 
+| Minecraft | Version |
+|---|---|
+| 26.2 | [1.0.1](https://github.com/VirtualPlaygroundV1/HypixelSlayer/releases/tag/v1.0.1) |
+| 26.3 | [1.0.2-beta](https://github.com/VirtualPlaygroundV1/HypixelSlayer/releases/tag/v1.0.2-beta) (same features, beta for the new Minecraft version) |
+
 ## Requirements
 
-- Minecraft 26.2
+- Minecraft 26.2 (or 26.3 with the beta)
 - [Fabric Loader](https://fabricmc.net/) 0.20.1 or newer
 - [Fabric API](https://modrinth.com/mod/fabric-api)
 - Java 25
@@ -102,7 +128,7 @@ Pick whichever way you like:
 
 To show prices and item data, the mod downloads public data from these services:
 
-- Hypixel API: bazaar and item list
+- Hypixel API: bazaar, item list and the current mayor
 - EliteSkyblock: lowest BIN prices
 - GitHub: SkyHanni-REPO and NotEnoughUpdates-REPO
 
