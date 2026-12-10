@@ -460,7 +460,7 @@ public class SlayerSettingsScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.isLeft()) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
 			shiftDown = event.hasShiftDown();
 			boolean wasFocused = searchFocused;
 			searchFocused = false;
@@ -475,7 +475,7 @@ public class SlayerSettingsScreen extends Screen {
 			}
 			finishEditing();
 			if (wasFocused) return true;
-		} else if (event.isRight()) {
+		} else if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) {
 			for (NumberArea a : List.copyOf(selectAreas)) {
 				if (Ui.inside(event.x(), event.y(), a.x(), a.y(), a.w(), a.h())) {
 					finishEditing();

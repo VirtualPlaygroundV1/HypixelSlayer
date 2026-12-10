@@ -43,8 +43,8 @@ public final class ProfitTrackerScreenHook {
 			Bounds b = bounds(s);
 			if (b != null && b.contains(event.x(), event.y())) {
 				boolean used = ProfitTrackerDisplay.click((event.x() - b.x()) / b.scale(), (event.y() - b.y()) / b.scale(),
-						// 0 = links, 1 = rechts (Minecraft 26.3 hat die Tasten-Nummern geändert: links = 1, rechts = 3)
-						event.isLeft() ? 0 : event.isRight() ? 1 : 2, event.hasControlDown(), event.hasShiftDown());
+						// 0 = links, 1 = rechts (Minecraft 26.3 hat die Tasten-Nummern geändert: links = 1, rechts = 3; die Konstanten passen je Version)
+						event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT ? 0 : event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT ? 1 : 2, event.hasControlDown(), event.hasShiftDown());
 				if (used) return false;
 			}
 			// Klick in ein Menü: Items kurz nicht zählen (umgeräumt, gekauft …)

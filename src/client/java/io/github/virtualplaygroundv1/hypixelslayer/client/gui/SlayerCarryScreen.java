@@ -846,7 +846,7 @@ public class SlayerCarryScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.isLeft()) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
 			List<Ui.Hotspot> list = List.copyOf(hotspots);
 			for (int i = 0; i < list.size(); i++) {
 				Ui.Hotspot h = list.get(i);

@@ -105,14 +105,14 @@ public class SlayerHudEditorScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		Element e = elementAt(event.x(), event.y());
 		if (e != null) {
-			if (event.isLeft()) {
+			if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
 				Bounds b = SlayerHud.bounds(e, font, true, width, height);
 				dragging = e;
 				dragOffX = event.x() - b.x();
 				dragOffY = event.y() - b.y();
 				return true;
 			}
-			if (event.isRight()) {
+			if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) {
 				SlayerHud.resetPosition(e);
 				SlayerConfig.save();
 				return true;
@@ -146,7 +146,7 @@ public class SlayerHudEditorScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		if (dragging != null && event.isLeft()) {
+		if (dragging != null && event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
 			dragging = null;
 			snappedCenterX = snappedCenterY = false;
 			SlayerConfig.save();
