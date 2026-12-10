@@ -266,7 +266,7 @@ public class SlayerHistoryScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0) {
+		if (event.isLeft()) {
 			for (Ui.Hotspot h : List.copyOf(hotspots)) {
 				if (h.contains(event.x(), event.y())) {
 					h.action().run();
