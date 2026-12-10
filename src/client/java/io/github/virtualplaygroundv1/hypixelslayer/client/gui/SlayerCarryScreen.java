@@ -847,7 +847,7 @@ public class SlayerCarryScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0) {
+		if (event.isLeft()) {
 			List<Ui.Hotspot> list = List.copyOf(hotspots);
 			for (int i = 0; i < list.size(); i++) {
 				Ui.Hotspot h = list.get(i);

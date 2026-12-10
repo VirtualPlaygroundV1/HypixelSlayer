@@ -105,14 +105,14 @@ public class SlayerHudEditorScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		Element e = elementAt(event.x(), event.y());
 		if (e != null) {
-			if (event.button() == 0) {
+			if (event.isLeft()) {
 				Bounds b = SlayerHud.bounds(e, font, true, width, height);
 				dragging = e;
 				dragOffX = event.x() - b.x();
 				dragOffY = event.y() - b.y();
 				return true;
 			}
-			if (event.button() == 1) {
+			if (event.isRight()) {
 				SlayerHud.resetPosition(e);
 				SlayerConfig.save();
 				return true;
@@ -146,7 +146,7 @@ public class SlayerHudEditorScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		if (dragging != null && event.button() == 0) {
+		if (dragging != null && event.isLeft()) {
 			dragging = null;
 			snappedCenterX = snappedCenterY = false;
 			SlayerConfig.save();
